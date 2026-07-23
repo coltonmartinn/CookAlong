@@ -1,0 +1,20 @@
+__pycache__/
+*.py[cod]
+
+# The project owns its Python environment.
+.venv/
+
+# Locally collected cooking data and generated analysis artifacts.
+runs/
+captures/
+recipes/
+calibration/*.json
+calibration/still-water/
+
+# Runtime and editor artifacts.
+.lgd-*
+*.log
+*.tmp
+.coverage
+.pytest_cache/
+.mypy_cache/

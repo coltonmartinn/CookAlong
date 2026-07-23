@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101713">
+  <title>CookAlong</title>
+  <link rel="stylesheet" href="styles.css?v=25">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#calibration" aria-label="CookAlong calibration"><span class="mark">C</span> CookAlong</a>
+    <div class="top-actions">
+      <nav class="page-tabs" aria-label="CookAlong sections">
+        <button class="page-tab active" data-page="studioPage" aria-pressed="true">Calibration</button>
+        <button class="page-tab" data-page="livePage" aria-pressed="false">Live</button>
+        <button class="page-tab" data-page="recipesPage" aria-pressed="false">Recipes</button>
+        <button class="page-tab" data-page="socialPage" aria-pressed="false">Social</button>
+        <button class="page-tab" data-page="historyPage" aria-pressed="false">Run history</button>
+        <button class="page-tab" data-page="settingsPage" aria-pressed="false">Settings</button>
+      </nav>
+      <span class="privacy"><span></span> Local & private</span>
+    </div>
+  </header>
+
+  <main id="studioPage">
+    <section class="intro">
+      <p class="eyebrow">CAMERA SETUP</p>
+      <h1>Align the view<br><em>before you cook</em></h1>
+      <p class="lede">Configure the fixed RGB camera and align the MLX90640 heatmap with the four burner centers.</p>
+    </section>
+    <section class="studio">
+      <div id="calibrationViewerMount" class="viewer-mount">
+        <div id="visualColumn" class="visual-column">
+          <div class="view-tabs" role="group" aria-label="Camera view">
+            <button class="view-tab active" data-view="camera" aria-pressed="true">Webcam</button>
+            <button class="view-tab" data-view="thermal" aria-pressed="false">Thermal</button>
+            <button class="view-tab" data-view="split" aria-pressed="false">Side by side</button>
+            <button class="view-tab" data-view="overlay" aria-pressed="false">Overlay</button>
+          </div>
+          <div class="viewer">
+            <video id="video" autoplay playsinline muted></video>
+            <img id="remoteVideo" hidden alt="Live Logitech C920 feed relayed by the Raspberry Pi">
+            <canvas id="thermal" width="24" height="32" hidden aria-label="Live MLX90640 thermal heatmap, rotated right and mirrored"></canvas>
+            <canvas id="medianRoiOverlay" class="median-roi-overlay" hidden aria-label="Thermal pixels included in the selected pan median calculation"></canvas>
+            <canvas id="canvas" hidden></canvas>
+            <canvas id="relayCanvas" hidden></canvas>
+            <div id="thermalEmpty" class="thermal-empty" hidden><b>Thermal view unavailable</b><span>Waiting for the MLX90640.</span></div>
+            <div id="thermalScale" class="thermal-scale" hidden title="Fixed cooking-temperature color scale"><span id="thermalMin">100°F</span><i></i><span id="thermalMax">450°F+</span></div>
+            <div id="hottestMarker" class="hottest-marker" hidden><i></i><span id="hottestMarkerLabel">—</span></div>
+            <div id="selectedPixelMarker" class="hottest-marker selected-pixel-marker" hidden><i></i><span id="selectedPixelLabel">—</span></div>
+            <div id="calibrationMarker" class="calibration-marker" hidden></div>
+            <div id="empty" class="empty-state">
+              <div class="lens">●</div><h2>Camera is off</h2><p>Permission is requested only after you start.</p>
+              <button id="start" class="primary">Enable camera</button>
+            </div>
+            <div id="live" class="live" hidden><i></i> LIVE</div>
+          </div>
+          <section class="tips" aria-label="Camera guidance">
+            <article><b>CAMERA POSITION</b><p>Keep cameras fixed. Movement, rotation, or zoom changes require a new alignment.</p></article>
+            <article><b>ALIGNMENT CHECK</b><p>Verify the overlay by warming one burner before collecting data.</p></article>
+            <article><b>SAFETY</b><p>Stay present. This experiment is not a stove safety system.</p></article>
+          </section>
+          <p id="status" class="status global-status" aria-live="polite">Waiting for camera access.</p>
+        </div>
+      </div>
+
+      <aside class="controls calibration-controls">
+        <div id="calibrationPanel" class="calibration-panel" hidden>
+          <button id="closeCalibration" class="calibration-close" aria-label="Close calibration">×</button>
+          <small id="calibrationStep">THERMAL ALIGNMENT</small><b id="calibrationTitle">Start with a cold cooktop</b>
+          <p id="calibrationText">Turn every burner off and let the cooktop cool, then capture a baseline.</p>
+          <div class="calibration-actions"><button id="calibrationBack" hidden>Back</button><button id="calibrationAction" class="primary">Capture cold baseline</button></div>
+          <div id="calibrationProgress" class="calibration-dots" aria-label="Calibration progress"></div>
+        </div>
+        <div class="step"><span>01</span><div><b>Select camera</b><small>The feed stays on this device.</small></div></div>
+        <label for="camera">Camera</label>
+        <select id="camera" disabled><option>Enable camera first</option></select>
+        <div id="zoomControl" class="zoom-control" hidden><label for="cameraZoom">Camera zoom <output id="zoomValue">1.00×</output></label><input id="cameraZoom" type="range" min="100" max="500" step="1" value="100"></div>
+        <button id="rotate" class="orientation" type="button" disabled aria-pressed="true"><span class="rotate-icon">↻</span><span><b>Cook-facing view</b><small>Rotated 180°</small></span></button>
+        <button id="calibrateThermal" class="orientation" type="button"><span class="rotate-icon">⌖</span><span><b>Align thermal image</b><small id="calibrationState">Four-burner calibration</small></span></button>
+        <div class="calibration-note"><b>Calibration only</b><p>Use the Live page to record runs and view experimental predictions.</p></div>
+      </aside>
+    </section>
+  </main>
+
+  <main id="livePage" hidden>
+    <section class="intro live-intro">
+      <p class="eyebrow">EXPERIMENTAL LIVE MODEL</p>
+      <h1>Watch your cooking<br><em>take shape</em></h1>
+      <p class="lede">Choose what you are cooking, follow the live thermal guidance, and collect better training data.</p>
+    </section>
+    <section class="studio live-studio">
+      <div id="liveViewerMount" class="viewer-mount">
+        <label class="predictor-mode" for="predictorMode"><span>What do you want to predict?</span><select id="predictorMode"><option value="water">Boiling water</option><option value="eggs">Eggs</option><option value="pasta">Pasta</option></select></label>
+        <div id="liveVisualSlot"></div>
+        <section id="waterInstructions" class="cooking-instructions" aria-labelledby="waterInstructionsHeading">
+          <div><small>BOILING WATER · INSTRUCTIONS</small><h2 id="waterInstructionsHeading">Record one continuous heating cycle</h2></div>
+          <ol><li><b>Start cold</b><span>Fill the pot, select Still, and start the run before turning on the burner.</span></li><li><b>Heat continuously</b><span>Keep the pot, cameras, and burner setting fixed.</span></li><li><b>Mark simmer</b><span>Select Simmer when small sustained bubbles appear.</span></li><li><b>Mark rolling boil</b><span>Select Rolling boil when vigorous bubbling continues across the surface.</span></li><li><b>Capture cooling</b><span>Turn off the burner, record another 30–60 seconds, then stop the run.</span></li></ol>
+        </section>
+        <section id="eggInstructions" class="cooking-instructions" aria-labelledby="eggInstructionsHeading" hidden>
+          <div><small>EGG ASSIST · INSTRUCTIONS</small><h2 id="eggInstructionsHeading">Preheat, add eggs, and label visible changes</h2></div>
+          <ol><li><b>Start the run</b><span>Place the empty pan, select Preheating, and begin recording.</span></li><li><b>Reach the band</b><span>Warm gradually until Egg Assist reports Ready; verify with your reference thermometer while calibrating.</span></li><li><b>Add eggs</b><span>Add cooking fat and eggs, then press Eggs added to start the timer.</span></li><li><b>Track the whites</b><span>Select White setting as the clear egg white turns opaque.</span></li><li><b>Finish safely</b><span>Select Done at your desired result. Visual and surface predictions do not verify internal food temperature.</span></li></ol>
+        </section>
+        <section id="pastaInstructions" class="cooking-instructions" aria-labelledby="pastaInstructionsHeading" hidden>
+          <div><small>PASTA ASSIST · INSTRUCTIONS</small><h2 id="pastaInstructionsHeading">Boil first, then track pasta in the water</h2></div>
+          <ol><li><b>Heat the water</b><span>Start the run before turning on the burner and leave the stage on Water heating.</span></li><li><b>Reach boiling</b><span>Wait for Pasta Assist to show the learned boil range.</span></li><li><b>Add pasta</b><span>Add the pasta, stir immediately, and press Pasta added to start the timer.</span></li><li><b>Return to boiling</b><span>The temperature normally drops. Keep heating and stirring until the app marks Boiling with pasta.</span></li><li><b>Cook and stir</b><span>Follow the package time and stir periodically to prevent sticking or boil-over.</span></li><li><b>Mark completion</b><span>Taste for doneness, select Pasta done, then stop the run when finished.</span></li></ol>
+        </section>
+        <section id="customInstructions" class="cooking-instructions custom-instructions" aria-labelledby="customInstructionsHeading" hidden>
+          <div><small>CUSTOM RECIPE · INSTRUCTIONS</small><h2 id="customInstructionsHeading">Select a saved recipe</h2></div>
+          <ol id="customInstructionsList"></ol>
+        </section>
+      </div>
+      <aside class="controls live-controls">
+        <section id="waterPredictionCard" class="prediction-card waiting-signal" aria-labelledby="predictionHeading">
+          <div class="prediction-kicker"><i></i><span id="predictionModel">Baseline loading…</span></div>
+          <h2 id="predictionHeading">Estimated time to boil</h2>
+          <output id="predictionEta" class="prediction-eta">--:--</output>
+          <p id="predictionSummary">Waiting for calibrated thermal data.</p>
+          <div class="prediction-meter"><i id="predictionProgress"></i></div>
+          <dl class="prediction-details">
+            <div><dt>Model thinks</dt><dd id="predictionState">Waiting</dd></div>
+            <div><dt>Pot ROI</dt><dd id="predictionTemperature">—</dd></div>
+            <div><dt>Heating rate</dt><dd id="predictionSlope">—</dd></div>
+            <div><dt>Active burner</dt><dd id="predictionBurner">—</dd></div>
+            <div class="confidence-metric"><dt>Confidence</dt><dd id="predictionConfidence">Waiting for signal</dd></div>
+            <div><dt>Training progress</dt><dd id="predictionTraining">—</dd></div>
+          </dl>
+          <small class="prediction-disclaimer">Experimental estimate only. Never use it to leave the stove unattended.</small>
+        </section>
+
+        <section id="eggPredictionCard" class="prediction-card egg-prediction-card" aria-labelledby="eggPredictionHeading" hidden>
+          <div class="prediction-kicker"><i></i><span>Egg Assist thermal baseline v0.1</span></div>
+          <h2 id="eggPredictionHeading">Pan readiness and egg timing</h2>
+          <output id="eggPredictionEta" class="prediction-eta">HEAT</output>
+          <p id="eggPredictionSummary">Waiting for the calibrated pan region to warm.</p>
+          <div class="prediction-meter"><i id="eggPredictionProgress"></i></div>
+          <dl class="prediction-details">
+            <div><dt>Model thinks</dt><dd id="eggPredictionState">Waiting</dd></div>
+            <div><dt>Pan ROI</dt><dd id="eggPredictionTemperature">—</dd></div>
+            <div><dt>Pan target band</dt><dd id="eggPredictionTarget">116–135°C</dd></div>
+            <div><dt>Heating rate</dt><dd id="eggPredictionSlope">—</dd></div>
+            <div><dt>Active burner</dt><dd id="eggPredictionBurner">—</dd></div>
+            <div><dt>Egg stage</dt><dd id="eggPredictionStage">Not started</dd></div>
+          </dl>
+          <button id="eggTimerToggle" class="egg-timer-toggle" type="button">Eggs added · start timer</button>
+          <small class="prediction-disclaimer">Experimental surface guidance only. It cannot verify the egg's internal temperature or food safety.</small>
+        </section>
+
+        <section id="pastaPredictionCard" class="prediction-card pasta-prediction-card waiting-signal" aria-labelledby="pastaPredictionHeading" hidden>
+          <div class="prediction-kicker"><i></i><span>Pasta Assist · water-boil baseline v0.1</span></div>
+          <h2 id="pastaPredictionHeading">Water readiness and pasta timing</h2>
+          <output id="pastaPredictionEta" class="prediction-eta">--:--</output>
+          <p id="pastaPredictionSummary">Waiting for calibrated pot-temperature data.</p>
+          <div class="prediction-meter"><i id="pastaPredictionProgress"></i></div>
+          <div id="pastaStageTrack" class="pasta-stage-track" aria-label="Pasta cooking stages"><span class="active" data-pasta-stage="heating">1 · Heat water</span><span data-pasta-stage="added">2 · Add pasta</span><span data-pasta-stage="boiling">3 · Boiling with pasta</span><span data-pasta-stage="done">4 · Pasta done</span></div>
+          <dl class="prediction-details">
+            <div><dt>Model thinks</dt><dd id="pastaPredictionState">Waiting</dd></div>
+            <div><dt>Pot ROI</dt><dd id="pastaPredictionTemperature">—</dd></div>
+            <div><dt>Heating rate</dt><dd id="pastaPredictionSlope">—</dd></div>
+            <div><dt>Active burner</dt><dd id="pastaPredictionBurner">—</dd></div>
+            <div><dt>Boiling with pasta</dt><dd id="pastaPredictionRecovery">Not started</dd></div>
+            <div><dt>Pasta stage</dt><dd id="pastaPredictionStage">Water heating</dd></div>
+          </dl>
+          <button id="pastaTimerToggle" class="egg-timer-toggle pasta-timer-toggle" type="button">Pasta added · start timer</button>
+          <small class="prediction-disclaimer">Use the package cooking time and taste for doneness. Stay at the stove and stir to prevent sticking or boil-over.</small>
+        </section>
+
+        <section id="customPredictionCard" class="prediction-card custom-prediction-card" aria-labelledby="customPredictionHeading" hidden>
+          <div class="prediction-kicker"><i></i><span id="customPredictionAuthor">Community recipe</span></div>
+          <h2 id="customPredictionHeading">Custom recipe</h2>
+          <output id="customPredictionStageCount" class="prediction-eta">1 / 1</output>
+          <p id="customPredictionSummary">Follow your instructions and update the recording stage as you cook.</p>
+          <div class="prediction-meter"><i id="customPredictionProgress"></i></div>
+          <dl class="prediction-details">
+            <div><dt>Current stage</dt><dd id="customPredictionStage">Waiting</dd></div>
+            <div><dt>Elapsed</dt><dd id="customPredictionElapsed">00:00</dd></div>
+          </dl>
+          <button id="customNextStage" class="egg-timer-toggle custom-next-stage" type="button">Advance to next stage</button>
+          <small class="prediction-disclaimer">Custom recipes are community guidance. Stay present and use appropriate food-safety checks.</small>
+        </section>
+
+        <div class="divider"></div>
+        <div id="waterLabelControls"><div class="step ground-truth-step"><span>01</span><div><small>GROUND TRUTH</small><b>You're labeling: Water</b><small>Update the label as the visible state changes.</small></div></div>
+          <div class="labels" role="group" aria-label="Water capture label"><button class="label active" data-label="still-water">Still</button><button class="label" data-label="simmer">Simmer</button><button class="label" data-label="rolling-boil">Rolling boil</button></div>
+        </div>
+        <div id="eggLabelControls" hidden><div class="step ground-truth-step"><span>01</span><div><small>GROUND TRUTH</small><b>You're labeling: Egg stage</b><small>Update the label as the pan and eggs change.</small></div></div>
+          <div class="labels egg-labels" role="group" aria-label="Egg capture label"><button class="label" data-label="pan-preheating">Preheating</button><button class="label" data-label="egg-added">Egg added</button><button class="label" data-label="white-setting">White setting</button><button class="label" data-label="egg-done">Done</button></div>
+        </div>
+        <div id="pastaLabelControls" hidden><div class="step ground-truth-step"><span>01</span><div><small>GROUND TRUTH</small><b>You're labeling: Pasta stage</b><small>Track heating, adding pasta, boiling with pasta, and finishing.</small></div></div>
+          <div class="labels egg-labels" role="group" aria-label="Pasta capture label"><button class="label" data-label="water-heating">Water heating</button><button class="label" data-label="pasta-added">Pasta added</button><button class="label" data-label="boiling-with-pasta">Boiling with pasta</button><button class="label" data-label="pasta-done">Pasta done</button></div>
+        </div>
+        <div id="customLabelControls" hidden><div class="step ground-truth-step"><span>01</span><div><small>GROUND TRUTH</small><b>You're labeling: Recipe stage</b><small>Select each stage when it begins so the synchronized run keeps your custom labels.</small></div></div>
+          <div id="customStageLabels" class="labels custom-stage-labels" role="group" aria-label="Custom recipe recording stage"></div>
+        </div>
+        <div class="divider"></div>
+        <div class="step"><span>02</span><div><b>Capture examples</b><small>Save additional labeled still images.</small></div></div>
+        <button id="capture" class="capture" disabled><span class="shutter"></span> Capture photo</button>
+        <div class="progress"><div><b id="count">0</b> / 10 captured</div><div class="track"><i id="bar"></i></div></div>
+        <div class="divider"></div>
+        <div class="step"><span>03</span><div><b>Record a cooking run</b><small>Pairs RGB with raw thermal data every second.</small></div></div>
+        <button id="runToggle" class="run-toggle" disabled><i></i><span>Start cooking run</span></button>
+        <output id="runClock" class="run-clock" aria-live="off">00:00</output>
+        <p id="runStatus" class="run-status">No run active.</p>
+        <details class="debug-panel"><summary>Live diagnostics</summary><dl>
+          <div><dt>Camera</dt><dd id="debugCamera">Not connected</dd></div><div><dt>Thermal</dt><dd id="debugThermal">Waiting for data</dd></div>
+          <div><dt>Thermal age</dt><dd id="debugThermalAge">—</dd></div><div><dt>View / label</dt><dd id="debugMode">Camera · Still</dd></div>
+          <div><dt>Saved pairs</dt><dd id="debugFrames">0</dd></div><div><dt>Recorder</dt><dd id="debugRecorder">Idle</dd></div>
+        </dl></details>
+      </aside>
+    </section>
+  </main>
+
+  <main id="recipesPage" hidden>
+    <section class="history-head recipe-head">
+      <p class="eyebrow">RECIPE BUILDER</p>
+      <h1>Create your own cooking flow</h1>
+      <p class="lede">Write the instructions you want to follow and define the exact stage labels recorded with RGB and thermal data.</p>
+    </section>
+    <section class="recipe-builder-layout">
+      <form id="recipeForm" class="recipe-form-card">
+        <div class="recipe-form-title"><div><small>NEW RECIPE</small><h2>Recipe details</h2></div><span>Stored on this Pi</span></div>
+        <label for="recipeName">Recipe name</label><input id="recipeName" name="name" type="text" maxlength="80" required placeholder="e.g. Soft scrambled eggs">
+        <label for="recipeAuthor">Your name</label><input id="recipeAuthor" name="author" type="text" maxlength="60" required placeholder="Shown in the Social gallery">
+        <label for="recipeDescription">Description</label><textarea id="recipeDescription" name="description" maxlength="400" rows="3" placeholder="What result should this recipe produce?"></textarea>
+        <div class="recipe-edit-section"><div><b>Instructions</b><small>Drag-free, stove-friendly steps shown below the Live camera.</small></div><button id="addInstruction" type="button">+ Add step</button></div>
+        <div id="instructionFields" class="recipe-field-list"></div>
+        <div class="recipe-edit-section"><div><b>Recording stages</b><small>Each stage becomes a ground-truth button during recording.</small></div><button id="addStage" type="button">+ Add stage</button></div>
+        <div id="stageFields" class="recipe-field-list"></div>
+        <label class="share-recipe-toggle" for="recipeShared"><input id="recipeShared" type="checkbox" checked><span><b>Share in Social</b><small>Anyone who can reach this Pi can view and cook this recipe.</small></span></label>
+        <button class="primary recipe-save" type="submit">Save recipe</button>
+        <p id="recipeFormStatus" class="status" aria-live="polite"></p>
+      </form>
+      <section class="saved-recipes-card"><div class="history-toolbar"><div><b>Your recipe library</b><small>Choose any recipe to use it in Live.</small></div><button id="refreshRecipes" type="button">Refresh</button></div><p id="recipeLibraryStatus" class="history-status">Loading recipes…</p><div id="recipeLibrary" class="recipe-grid"></div></section>
+    </section>
+  </main>
+
+  <main id="socialPage" hidden>
+    <section class="history-head social-head">
+      <p class="eyebrow">COOKALONG SOCIAL</p>
+      <h1>Recipes from your local cooking community</h1>
+      <p class="lede">Explore recipes shared by people using this Raspberry Pi, preview their instructions and stages, then open one directly in Live.</p>
+    </section>
+    <section class="social-card"><div class="history-toolbar"><div><b>Shared recipes</b><small>Available only on your local CookAlong network.</small></div><button id="refreshSocial" type="button">Refresh</button></div><p id="socialStatus" class="history-status">Loading shared recipes…</p><div id="socialRecipes" class="recipe-grid social-grid"></div></section>
+  </main>
+
+  <main id="historyPage" hidden>
+    <section class="history-head"><p class="eyebrow">LOCAL DATASET</p><h1>Cooking run history</h1><p class="lede">Review recorded sessions, labels, burner selection, analysis status, and sensor quality.</p>
+      <div class="history-stats"><article><b id="historyRunCount">—</b><span>saved runs</span></article><article><b id="historyFrameCount">—</b><span>paired frames</span></article><article><b id="historyAnalyzedCount">—</b><span>analyzed runs</span></article></div>
+    </section>
+    <section class="history-card"><div class="history-toolbar"><div><b>Recorded sessions</b><small>Newest first</small></div><button id="refreshHistory" type="button">Refresh</button></div><p id="historyStatus" class="history-status" aria-live="polite">Loading run history…</p><div id="historyList" class="history-list"></div></section>
+  </main>
+
+  <main id="settingsPage" hidden>
+    <section class="history-head settings-head">
+      <p class="eyebrow">LOCAL PREFERENCES</p>
+      <h1>Settings</h1>
+      <p class="lede">Tune how CookAlong displays temperatures, predictions, camera views, and diagnostics on this Raspberry Pi.</p>
+    </section>
+    <section class="settings-card">
+      <div class="settings-group">
+        <div><b>Temperature unit</b><small>Used by live predictions, heating rate, and heatmap labels.</small></div>
+        <div class="segmented" role="group" aria-label="Temperature unit">
+          <button type="button" data-temperature-unit="celsius">Celsius</button>
+          <button type="button" data-temperature-unit="fahrenheit">Fahrenheit</button>
+        </div>
+      </div>
+      <label class="settings-group" for="defaultViewSetting">
+        <span><b>Default live view</b><small>View selected when CookAlong opens or preferences are reset.</small></span>
+        <select id="defaultViewSetting"><option value="camera">Camera</option><option value="thermal">Thermal</option><option value="split">Side by side</option><option value="overlay">Overlay</option></select>
+      </label>
+      <label class="settings-group" for="overlayOpacitySetting">
+        <span><b>Overlay opacity</b><small>Controls how strongly the heatmap covers the RGB camera.</small></span>
+        <span class="range-setting"><input id="overlayOpacitySetting" type="range" min="20" max="80" step="5"><output id="overlayOpacityValue">50%</output></span>
+      </label>
+      <label class="settings-group" for="predictionWindowSetting">
+        <span><b>Prediction trend window</b><small>Longer windows are steadier; shorter windows react faster.</small></span>
+        <select id="predictionWindowSetting"><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select>
+      </label>
+      <label class="settings-group settings-toggle" for="showDiagnosticsSetting">
+        <span><b>Show live diagnostics</b><small>Display camera, thermal, frame-age, and recorder details.</small></span>
+        <input id="showDiagnosticsSetting" type="checkbox">
+      </label>
+      <label class="settings-group settings-toggle" for="showHottestPixelSetting">
+        <span><b>Label hottest thermal pixel</b><small>Show a crosshair and temperature on the hottest MLX90640 pixel.</small></span>
+        <input id="showHottestPixelSetting" type="checkbox">
+      </label>
+      <label class="settings-group settings-toggle" for="showMedianRoiSetting">
+        <span><b>Show pan median pixels</b><small>Overlay the auto-centered thermal pixels included in the selected pan median and show its calculated temperature.</small></span>
+        <input id="showMedianRoiSetting" type="checkbox">
+      </label>
+      <label class="settings-group settings-toggle" for="inspectThermalPixelSetting">
+        <span><b>Enable thermal pixel inspector</b><small>Click the heatmap or overlay to pin and monitor a specific pixel.</small></span>
+        <input id="inspectThermalPixelSetting" type="checkbox">
+      </label>
+      <div class="settings-footer"><p id="settingsStatus">Preferences are stored only in this browser.</p><button id="resetSettings" type="button">Reset defaults</button></div>
+    </section>
+  </main>
+  <script src="app.js?v=39"></script>
+</body>
+</html>
