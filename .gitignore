@@ -18,9 +18,3 @@ calibration/still-water/
 .coverage
 .pytest_cache/
 .mypy_cache/
-
-# Firebase CLI state. The deployable configuration stays tracked in firebase.json.
-.firebase/
-.firebaserc
-firebase-debug.log
-firebase-debug.*.log

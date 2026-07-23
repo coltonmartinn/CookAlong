@@ -190,13 +190,3 @@ git pull --ff-only
 ./scripts/install.sh
 ./scripts/verify_install.sh --hardware
 ```
-
-## Public landing page
-
-The Firebase-ready landing page for `cookalong.ai` lives in `landing/`. It is
-kept separate from the Raspberry Pi application and deploys automatically from
-GitHub after the Firebase project variable and service-account secret are
-connected.
-
-See [docs/DEPLOY_LANDING_PAGE.md](docs/DEPLOY_LANDING_PAGE.md) for the one-time
-Firebase, GitHub, and GoDaddy setup.
