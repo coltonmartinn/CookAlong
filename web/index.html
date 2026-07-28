@@ -157,11 +157,6 @@
           <div><small>CUSTOM RECIPE · INSTRUCTIONS</small><h2 id="customInstructionsHeading">Select a saved recipe</h2></div>
           <ol id="customInstructionsList"></ol>
         </section>
-        <section class="cook-stage-picker" aria-labelledby="cookStageHeading">
-          <div><small>COOKING STAGE</small><h2 id="cookStageHeading">Mark what is happening now</h2></div>
-          <div id="cookStageButtons" class="cook-stage-buttons" role="group" aria-label="Current cooking stage"></div>
-          <p>CookAlong detects stages when it can. Tap here whenever you want to confirm or correct it.</p>
-        </section>
         <div class="guidance-controls" aria-label="Cooking step controls">
           <button id="guidancePrevious" type="button">← Previous</button>
           <button id="guidanceRepeat" type="button">Listen</button>
@@ -254,6 +249,12 @@
           </dl>
           <button id="customNextStage" class="egg-timer-toggle custom-next-stage" type="button">Advance to next stage</button>
           <small class="prediction-disclaimer">Custom recipes are community guidance. Stay present and use appropriate food-safety checks.</small>
+        </section>
+
+        <section class="cook-stage-picker" aria-labelledby="cookStageHeading">
+          <div><small>COOKING STAGE</small><h2 id="cookStageHeading">What is happening now?</h2></div>
+          <div id="cookStageButtons" class="cook-stage-buttons" role="group" aria-label="Current cooking stage"></div>
+          <p>Tap to confirm or correct CookAlong.</p>
         </section>
 
         <details id="developerTools" class="developer-tools">
