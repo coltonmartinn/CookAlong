@@ -2374,6 +2374,14 @@ window.addEventListener('hashchange', () => {
   showPage(target);
 });
 window.addEventListener('resize', () => updateThermalMarkers());
+document.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button || button.disabled) return;
+  button.classList.remove('button-confirmed');
+  void button.offsetWidth;
+  button.classList.add('button-confirmed');
+  setTimeout(() => button.classList.remove('button-confirmed'), 320);
+});
 applyPreferences();
 initializeRecipeForm();
 showPage(pageFromHash());

@@ -76,6 +76,12 @@ class CookExperienceTests(unittest.TestCase):
         self.assertIn("updateTrustState", self.script)
         self.assertIn("preferences.spokenCues", self.script)
 
+    def test_button_activation_has_visible_feedback(self) -> None:
+        self.assertIn("button-confirmed", self.styles)
+        self.assertIn("@keyframes button-confirm", self.styles)
+        self.assertIn("prefers-reduced-motion:reduce", self.styles)
+        self.assertIn("button.classList.add('button-confirmed')", self.script)
+
     def test_primary_mobile_targets_remain_touch_sized(self) -> None:
         mobile_rule = re.search(r"@media\(max-width:800px\)\{(.+)\}\s*@media", self.styles)
         self.assertIsNotNone(mobile_rule)
