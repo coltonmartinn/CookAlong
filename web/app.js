@@ -17,6 +17,8 @@ const calibrationAction = document.querySelector('#calibrationAction');
 const calibrationBack = document.querySelector('#calibrationBack');
 const calibrationProgress = document.querySelector('#calibrationProgress');
 const calibrationState = document.querySelector('#calibrationState');
+const calibrationQuality = document.querySelector('#calibrationQuality');
+const calibrationProfile = document.querySelector('#calibrationProfile');
 const empty = document.querySelector('#empty');
 const live = document.querySelector('#live');
 const start = document.querySelector('#start');
@@ -54,11 +56,24 @@ const predictionTraining = document.querySelector('#predictionTraining');
 const predictorMode = document.querySelector('#predictorMode');
 const liveVisualSlot = document.querySelector('#liveVisualSlot');
 const waterInstructions = document.querySelector('#waterInstructions');
+const panInstructions = document.querySelector('#panInstructions');
 const eggInstructions = document.querySelector('#eggInstructions');
 const pastaInstructions = document.querySelector('#pastaInstructions');
 const waterPredictionCard = document.querySelector('#waterPredictionCard');
+const panPredictionCard = document.querySelector('#panPredictionCard');
+const panPredictionStatus = document.querySelector('#panPredictionStatus');
+const panPredictionSummary = document.querySelector('#panPredictionSummary');
+const panPredictionProgress = document.querySelector('#panPredictionProgress');
+const panPredictionState = document.querySelector('#panPredictionState');
+const panPredictionTemperature = document.querySelector('#panPredictionTemperature');
+const panPredictionTarget = document.querySelector('#panPredictionTarget');
+const panPredictionSlope = document.querySelector('#panPredictionSlope');
+const panPredictionBurner = document.querySelector('#panPredictionBurner');
+const panPredictionTrend = document.querySelector('#panPredictionTrend');
+const panTargetSetting = document.querySelector('#panTargetSetting');
 const eggPredictionCard = document.querySelector('#eggPredictionCard');
 const waterLabelControls = document.querySelector('#waterLabelControls');
+const panLabelControls = document.querySelector('#panLabelControls');
 const eggLabelControls = document.querySelector('#eggLabelControls');
 const eggPredictionEta = document.querySelector('#eggPredictionEta');
 const eggPredictionSummary = document.querySelector('#eggPredictionSummary');
@@ -123,7 +138,7 @@ const hottestMarker = document.querySelector('#hottestMarker');
 const hottestMarkerLabel = document.querySelector('#hottestMarkerLabel');
 const selectedPixelMarker = document.querySelector('#selectedPixelMarker');
 const selectedPixelLabel = document.querySelector('#selectedPixelLabel');
-const DEFAULT_PREFERENCES = { temperatureUnit: 'celsius', defaultView: 'camera', overlayOpacity: 50, predictionWindow: 30, showDiagnostics: true, showHottestPixel: true, showMedianRoi: false, inspectThermalPixel: false };
+const DEFAULT_PREFERENCES = { temperatureUnit: 'celsius', defaultView: 'camera', overlayOpacity: 50, predictionWindow: 30, showDiagnostics: true, showHottestPixel: true, showMedianRoi: false, inspectThermalPixel: true };
 let preferences = { ...DEFAULT_PREFERENCES };
 try { preferences = { ...preferences, ...JSON.parse(localStorage.getItem('cookalong-preferences') || '{}') }; } catch (_) { /* Ignore damaged local preferences. */ }
 const HOTTEST_PIXEL_DEFAULT_VERSION = 'cookalong-hottest-pixel-default-v1';
@@ -131,6 +146,12 @@ if (!localStorage.getItem(HOTTEST_PIXEL_DEFAULT_VERSION)) {
   preferences.showHottestPixel = true;
   localStorage.setItem('cookalong-preferences', JSON.stringify(preferences));
   localStorage.setItem(HOTTEST_PIXEL_DEFAULT_VERSION, 'enabled');
+}
+const THERMAL_PIXEL_INSPECTOR_DEFAULT_VERSION = 'cookalong-thermal-pixel-inspector-default-v1';
+if (!localStorage.getItem(THERMAL_PIXEL_INSPECTOR_DEFAULT_VERSION)) {
+  preferences.inspectThermalPixel = true;
+  localStorage.setItem('cookalong-preferences', JSON.stringify(preferences));
+  localStorage.setItem(THERMAL_PIXEL_INSPECTOR_DEFAULT_VERSION, 'enabled');
 }
 let stream = null;
 let label = 'still-water';
@@ -141,7 +162,9 @@ let thermalTimer = null;
 let thermalRequestInFlight = false;
 let latestThermalData = null;
 let thermalCalibration = null;
+let calibrationDocument = null;
 let calibrationSession = null;
+let recentThermalFrames = [];
 let runTimer = null;
 let runStartedAt = null;
 let runFrameCount = 0;
@@ -154,6 +177,7 @@ let predictionBaselines = {};
 let selectedThermalPixel = null;
 let selectedPredictionBurner = null;
 let predictionMode = localStorage.getItem('cookalong-prediction-mode') || 'water';
+let panTarget = localStorage.getItem('cookalong-pan-target') || 'medium';
 let eggStartedAt = null;
 let pastaStartedAt = null;
 let pastaBoilRecoveredAt = null;
@@ -170,14 +194,29 @@ let relayPublishInFlight = false;
 let relayRefreshInFlight = false;
 let remoteFrameUrl = null;
 let remoteFrameAge = null;
+let remoteFrameCapturedAt = null;
 let remoteRelayConnected = false;
 const BURNERS = ['Front left', 'Front right', 'Rear left', 'Rear right'];
+const PAN_CALIBRATION_TARGETS = [
+  'Top left', 'Top center', 'Top right',
+  'Middle left', 'Center', 'Middle right',
+  'Bottom left', 'Bottom center', 'Bottom right',
+];
+const THERMAL_POLL_MS = 125;
+const CALIBRATION_SAMPLE_COUNT = 8;
 const PREDICTION_ROI_RADIUS = 3;
 const PREDICTION_ROI_MAX_SHIFT = 2;
+const PAN_TARGETS = {
+  gentle: { label: 'Gentle', low: 120, high: 150 },
+  medium: { label: 'Medium', low: 160, high: 190 },
+  high: { label: 'High / sear', low: 200, high: 230 },
+};
+if (!PAN_TARGETS[panTarget]) panTarget = 'medium';
 
-const THERMAL_COLORS = [[36,18,95],[23,91,194],[0,185,160],[240,230,76],[240,45,45],[255,255,255]];
+const THERMAL_COLORS = [[0,185,111],[240,230,76],[240,45,45],[255,255,255]];
 const COOKING_SCALE_MIN_F = 100;
 const COOKING_SCALE_MAX_F = 450;
+let overlayBackgroundCutoffC = (COOKING_SCALE_MIN_F - 32) * 5 / 9;
 
 async function fetchWithTimeout(resource, options = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
   const controller = new AbortController();
@@ -241,6 +280,13 @@ function cameraReady() {
 
 function cookingScalePosition(celsius) {
   return (celsiusToFahrenheit(celsius) - COOKING_SCALE_MIN_F) / (COOKING_SCALE_MAX_F - COOKING_SCALE_MIN_F);
+}
+
+function thermalPixelAlpha(celsius) {
+  if (activeView !== 'overlay') return 255;
+  // Hide the room-temperature field, not every value below the cooking scale.
+  // This preserves cooler pan edges while keeping the thermal background clear.
+  return celsius <= overlayBackgroundCutoffC ? 0 : 255;
 }
 
 function labelCookingScale() {
@@ -308,7 +354,7 @@ function drawMedianRoiOverlay() {
   for (let y = 0; y < 24; y += 1) for (let x = 0; x < 32; x += 1) {
     if ((x - centerX) ** 2 + (y - centerY) ** 2 > PREDICTION_ROI_RADIUS ** 2) continue;
     const corners = [[x - .5, y - .5], [x + .5, y - .5], [x + .5, y + .5], [x - .5, y + .5]]
-      .map(corner => projectPoint(thermalCalibration.homography, ...corner));
+      .map(corner => projectCalibratedPoint(...corner));
     ctx.beginPath(); ctx.moveTo(...corners[0]);
     corners.slice(1).forEach(corner => ctx.lineTo(...corner));
     ctx.closePath();
@@ -318,7 +364,7 @@ function drawMedianRoiOverlay() {
   }
 
   const median = thermalRoiMedian(latestThermalData.frame, point.thermal);
-  const [labelX, labelY] = projectPoint(thermalCalibration.homography, centerX, centerY);
+  const [labelX, labelY] = projectCalibratedPoint(centerX, centerY);
   const text = `Auto-centered ROI · ${point.name} · ${pixelCount} px · ${displayTemperature(median)}`;
   ctx.font = '700 18px system-ui, sans-serif';
   const textWidth = ctx.measureText(text).width;
@@ -338,6 +384,70 @@ function recentSlope(samples) {
   const denominator = recent.reduce((sum, sample) => sum + (sample.time - meanX) ** 2, 0);
   if (!denominator) return 0;
   return 60 * recent.reduce((sum, sample) => sum + (sample.time - meanX) * (sample.temperature - meanY), 0) / denominator;
+}
+
+function updatePanPrediction(selected, slope) {
+  const temperature = selected.temperature;
+  const target = PAN_TARGETS[panTarget];
+  let state = 'Pan cold';
+  let summary = `Preheat gradually toward the ${target.label.toLowerCase()} range.`;
+  if (temperature >= target.low - 35 && temperature < target.low - 10) {
+    state = 'Preheating';
+    summary = 'The pan is warming steadily. Keep watching the heating rate to avoid overshooting.';
+  } else if (temperature >= target.low - 10 && temperature < target.low) {
+    state = 'Nearly ready';
+    summary = 'The pan is approaching the selected range. Prepare to reduce the burner or add food.';
+  } else if (temperature >= target.low && temperature <= target.high) {
+    state = slope > 8 ? 'Ready · rising fast' : 'Ready';
+    summary = slope > 8
+      ? 'The pan is in range but still heating quickly. Reduce the burner or add food soon to limit overshoot.'
+      : 'The calibrated pan region is inside the selected cooking range.';
+  } else if (temperature > target.high && temperature <= target.high + 15) {
+    state = 'Above target';
+    summary = 'Reduce the burner and let the pan settle back into the selected range.';
+  } else if (temperature > target.high + 15) {
+    state = 'Too hot';
+    summary = 'The pan is well above the selected range. Reduce heat and allow it to cool before adding food.';
+  }
+
+  const latestSampleTime = predictionSamples.length ? predictionSamples[predictionSamples.length - 1].time : 0;
+  const samples = predictionSamples.filter(sample => sample.burner === selected.name && sample.time >= latestSampleTime - preferences.predictionWindow);
+  const sampleSpan = samples.length ? samples[samples.length - 1].time - samples[0].time : 0;
+  const measuredChange = samples.length ? temperature - samples[0].temperature : 0;
+  let eta = null;
+  if (temperature >= target.low && temperature <= target.high) {
+    eta = 0;
+  } else if (temperature < target.low && slope > .5 && sampleSpan >= 10 && measuredChange >= 1) {
+    eta = Math.min(99 * 60 + 59, 60 * (target.low - temperature) / slope);
+    summary += ` If the recent heating rate continues, the pan should enter the range in about ${formatDuration(eta)}.`;
+  } else if (temperature > target.high && slope < -.5 && sampleSpan >= 10 && measuredChange <= -1) {
+    eta = Math.min(99 * 60 + 59, 60 * (temperature - target.high) / -slope);
+    summary += ` If the recent cooling rate continues, the pan should return to the range in about ${formatDuration(eta)}.`;
+  } else if (sampleSpan < 10) {
+    summary += ' Collecting a stable temperature trend before estimating time.';
+  }
+
+  const trend = slope > 8 ? 'Rising fast' : slope > 2 ? 'Heating' : slope < -4 ? 'Cooling' : 'Stable';
+  const progress = Math.max(0, Math.min(100, 100 * (temperature - 40) / Math.max(1, target.low - 40)));
+  panPredictionStatus.textContent = eta === null ? '--:--' : formatDuration(eta);
+  panPredictionState.textContent = state;
+  panPredictionTemperature.textContent = displayTemperature(temperature);
+  panPredictionTarget.textContent = `${displayTemperature(target.low, 0)}–${displayTemperature(target.high, 0)}`;
+  panPredictionSlope.textContent = displayHeatingRate(slope);
+  panPredictionBurner.textContent = `${selected.name} (auto)`;
+  panPredictionTrend.textContent = trend;
+  panPredictionProgress.style.width = `${progress}%`;
+  panPredictionSummary.textContent = summary;
+  panPredictionCard.classList.toggle('waiting-signal', eta === null);
+}
+
+function updatePanTargetLabels() {
+  Object.entries(PAN_TARGETS).forEach(([value, target]) => {
+    const option = panTargetSetting.querySelector(`option[value="${value}"]`);
+    if (option) option.textContent = `${target.label} · ${displayTemperature(target.low, 0)}–${displayTemperature(target.high, 0)}`;
+  });
+  const target = PAN_TARGETS[panTarget];
+  panPredictionTarget.textContent = `${displayTemperature(target.low, 0)}–${displayTemperature(target.high, 0)}`;
 }
 
 function updateEggPrediction(selected, slope) {
@@ -447,7 +557,7 @@ function updatePastaPrediction(selected, slope, target, eta, waterState, progres
 }
 
 function updatePrediction(data) {
-  if (!modelProgress || !thermalCalibration?.points || !data?.frame) return;
+  if (!thermalCalibration?.points || !data?.frame) return;
   const readings = thermalCalibration.points.map(point => {
     const center = centeredPredictionRoi(data.frame, point.thermal);
     return { name: point.name, center, temperature: thermalRoiMedian(data.frame, center) };
@@ -460,7 +570,7 @@ function updatePrediction(data) {
   predictionSamples.push({ time: now, temperature: selected.temperature, burner: selected.name });
   predictionSamples = predictionSamples.filter(sample => now - sample.time <= 120 && sample.burner === selected.name);
   const slope = recentSlope(predictionSamples);
-  const target = modelProgress.target_temperature_c || 83;
+  const target = modelProgress?.target_temperature_c || 83;
   const baseline = predictionBaselines[selected.name];
   const progress = Math.max(0, Math.min(100, 100 * (selected.temperature - baseline) / Math.max(1, target - baseline)));
   let state = 'Heating';
@@ -473,7 +583,8 @@ function updatePrediction(data) {
   const measuredRise = selected.temperature - baseline;
   if (selected.temperature >= target) eta = 0;
   else if (slope > .25 && sampleSpan >= 15 && measuredRise >= 1.5) eta = Math.min(99 * 60 + 59, 60 * (target - selected.temperature) / slope);
-  const confidence = modelProgress.analyzed_runs >= 10 && sampleSpan >= 30 ? 'Developing' : modelProgress.analyzed_runs >= 4 && sampleSpan >= 20 ? 'Low' : 'Very low';
+  const analyzedRuns = modelProgress?.analyzed_runs || 0;
+  const confidence = analyzedRuns >= 10 && sampleSpan >= 30 ? 'Developing' : analyzedRuns >= 4 && sampleSpan >= 20 ? 'Low' : 'Very low';
   const signalReady = eta !== null;
   predictionEta.textContent = eta === null ? '--:--' : formatDuration(eta);
   predictionState.textContent = state;
@@ -484,6 +595,7 @@ function updatePrediction(data) {
   waterPredictionCard.classList.toggle('waiting-signal', !signalReady);
   predictionProgress.style.width = `${progress}%`;
   predictionSummary.textContent = eta === null ? 'Collecting a stable heating trend before estimating an ETA.' : eta === 0 ? 'The calibrated pot region has reached the learned rolling-boil temperature range.' : `If the recent heating rate continues, the baseline expects the boil range in about ${formatDuration(eta)}.`;
+  updatePanPrediction(selected, slope);
   updateEggPrediction(selected, slope);
   updatePastaPrediction(selected, slope, target, eta, state, progress);
   drawMedianRoiOverlay();
@@ -505,6 +617,30 @@ function projectPoint(matrix, x, y) {
   const scale = matrix[2][0] * x + matrix[2][1] * y + matrix[2][2];
   return [(matrix[0][0] * x + matrix[0][1] * y + matrix[0][2]) / scale,
     (matrix[1][0] * x + matrix[1][1] * y + matrix[1][2]) / scale];
+}
+
+function projectCalibratedPoint(x, y) {
+  const projected = projectPoint(thermalCalibration.homography, x, y);
+  if (thermalCalibration.warp !== 'residual-idw' || thermalCalibration.points.length < 5) return projected;
+  const controls = thermalCalibration.points
+    .map(point => {
+      const base = projectPoint(thermalCalibration.homography, ...point.thermal);
+      const distanceSquared = (point.thermal[0] - x) ** 2 + (point.thermal[1] - y) ** 2;
+      return { distanceSquared, residual: [point.rgb[0] - base[0], point.rgb[1] - base[1]] };
+    })
+    .sort((a, b) => a.distanceSquared - b.distanceSquared)
+    .slice(0, 4);
+  if (controls[0].distanceSquared < 1e-8) {
+    return [projected[0] + controls[0].residual[0], projected[1] + controls[0].residual[1]];
+  }
+  let totalWeight = 0; let correctionX = 0; let correctionY = 0;
+  controls.forEach(control => {
+    const weight = 1 / (control.distanceSquared + .25);
+    totalWeight += weight;
+    correctionX += control.residual[0] * weight;
+    correctionY += control.residual[1] * weight;
+  });
+  return [projected[0] + correctionX / totalWeight, projected[1] + correctionY / totalWeight];
 }
 
 function solveLinear(matrix, values) {
@@ -534,8 +670,39 @@ function homographyFromPoints(points) {
     equations.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); values.push(u);
     equations.push([0, 0, 0, x, y, 1, -v * x, -v * y]); values.push(v);
   });
-  const h = solveLinear(equations, values);
+  const parameterCount = 8;
+  const normalMatrix = Array.from({ length: parameterCount }, () => Array(parameterCount).fill(0));
+  const normalValues = Array(parameterCount).fill(0);
+  equations.forEach((row, rowIndex) => {
+    for (let i = 0; i < parameterCount; i += 1) {
+      normalValues[i] += row[i] * values[rowIndex];
+      for (let j = 0; j < parameterCount; j += 1) normalMatrix[i][j] += row[i] * row[j];
+    }
+  });
+  for (let index = 0; index < parameterCount; index += 1) normalMatrix[index][index] += 1e-9;
+  const h = solveLinear(normalMatrix, normalValues);
   return [[h[0], h[1], h[2]], [h[3], h[4], h[5]], [h[6], h[7], 1]];
+}
+
+function calibrationQualityFor(points, homography, dimensions) {
+  const errors = points.map(point => {
+    const projected = projectPoint(homography, ...point.thermal);
+    return Math.hypot(projected[0] - point.rgb[0], projected[1] - point.rgb[1]);
+  });
+  const rmse = Math.sqrt(errors.reduce((sum, error) => sum + error ** 2, 0) / errors.length);
+  const maximum = Math.max(...errors);
+  const meanSpread = points.reduce((sum, point) => sum + (point.thermal_spread_px || 0), 0) / points.length;
+  const diagonal = Math.hypot(dimensions.width, dimensions.height);
+  const score = Math.max(0, Math.min(100, Math.round(100 - (rmse / diagonal) * 3000 - meanSpread * 8)));
+  const grade = score >= 85 ? 'Good' : score >= 65 ? 'Fair' : 'Redo recommended';
+  return {
+    score, grade,
+    rmse_px: Math.round(rmse * 10) / 10,
+    max_error_px: Math.round(maximum * 10) / 10,
+    mean_thermal_spread_px: Math.round(meanSpread * 100) / 100,
+    point_count: points.length,
+    samples_per_point: CALIBRATION_SAMPLE_COUNT,
+  };
 }
 
 function drawCalibratedThermal(ctx, data) {
@@ -549,16 +716,19 @@ function drawCalibratedThermal(ctx, data) {
       const value = data.frame[y * data.width + x];
       const color = heatColor(cookingScalePosition(value));
       const corners = [[x - .5, y - .5], [x + .5, y - .5], [x + .5, y + .5], [x - .5, y + .5]]
-        .map(point => projectPoint(thermalCalibration.homography, ...point));
+        .map(point => projectCalibratedPoint(...point));
       ctx.beginPath(); ctx.moveTo(...corners[0]);
       corners.slice(1).forEach(point => ctx.lineTo(...point));
-      ctx.closePath(); ctx.fillStyle = `rgb(${color.join(',')})`; ctx.fill();
+      ctx.closePath(); ctx.fillStyle = `rgba(${color.join(',')},${thermalPixelAlpha(value) / 255})`; ctx.fill();
     }
   }
 }
 
 function drawThermal(data) {
   const ctx = thermal.getContext('2d');
+  const orderedTemperatures = [...data.frame].sort((a, b) => a - b);
+  const ambientEstimate = orderedTemperatures[Math.floor(orderedTemperatures.length * .4)];
+  overlayBackgroundCutoffC = ambientEstimate + 2.5;
   if (thermalCalibration?.homography) {
     drawCalibratedThermal(ctx, data);
     labelCookingScale();
@@ -578,7 +748,7 @@ function drawThermal(data) {
     const destinationX = outputWidth - 1 - rotatedX;
     const destinationIndex = rotatedY * outputWidth + destinationX;
     const color = heatColor(cookingScalePosition(temperature));
-    image.data.set([...color, 255], destinationIndex * 4);
+    image.data.set([...color, thermalPixelAlpha(temperature)], destinationIndex * 4);
   });
   ctx.putImageData(image, 0, 0);
   labelCookingScale();
@@ -598,7 +768,7 @@ function thermalDisplayMetrics() {
 }
 
 function rawPixelCanvasPoint(x, y) {
-  if (thermalCalibration?.homography) return projectPoint(thermalCalibration.homography, x, y);
+  if (thermalCalibration?.homography) return projectCalibratedPoint(x, y);
   return [y + .5, x + .5];
 }
 
@@ -670,6 +840,23 @@ async function updateThermal() {
     const data = await response.json();
     if (!data.available) throw new Error(data.error || 'No frame received');
     latestThermalData = data;
+    if (data.captured_at_unix && recentThermalFrames.at(-1)?.captured_at_unix !== data.captured_at_unix) {
+      const capturedFrame = { captured_at_unix: data.captured_at_unix, frame: [...data.frame] };
+      recentThermalFrames.push(capturedFrame);
+      recentThermalFrames = recentThermalFrames.filter(item => data.captured_at_unix - item.captured_at_unix <= 3).slice(-24);
+      if (calibrationSession?.rgb && Array.isArray(calibrationSession.sampleFrames) && !calibrationSession.verifying) {
+        calibrationSession.sampleFrames.push(capturedFrame);
+        calibrationSession.sampleFrames = calibrationSession.sampleFrames.slice(-CALIBRATION_SAMPLE_COUNT);
+      }
+    }
+    if (calibrationSession?.rgb && Array.isArray(calibrationSession.sampleFrames) && !calibrationSession.verifying) {
+      const collected = calibrationSession.sampleFrames.length;
+      calibrationAction.disabled = collected < CALIBRATION_SAMPLE_COUNT;
+      calibrationAction.textContent = collected < CALIBRATION_SAMPLE_COUNT
+        ? `Hold still · ${collected}/${CALIBRATION_SAMPLE_COUNT}`
+        : `Capture ${CALIBRATION_SAMPLE_COUNT}-frame sample`;
+      if (collected >= CALIBRATION_SAMPLE_COUNT) calibrationText.textContent = `${calibrationSession.targets[calibrationSession.index]} sample ready. Keep the target still and capture now.`;
+    }
     updatePrediction(data);
     if (calibrationSession?.index === -1) calibrationAction.disabled = false;
     const thermalVisible = ['thermal', 'split', 'overlay'].includes(activeView);
@@ -707,42 +894,98 @@ function hottestChangedPoint(baseline, current) {
   return [weightedX / total, weightedY / total];
 }
 
-function renderCalibrationProgress() {
-  calibrationProgress.innerHTML = BURNERS.map((_, index) => `<i class="${index < calibrationSession.points.length ? 'done' : ''}"></i>`).join('');
+function calibrationFrameStack() {
+  if (!recentThermalFrames.length) throw new Error('Waiting for thermal samples. Hold the target still and try again.');
+  const newest = recentThermalFrames.at(-1).captured_at_unix;
+  const eligible = calibrationSession?.rgb && Array.isArray(calibrationSession.sampleFrames)
+    ? calibrationSession.sampleFrames
+    : recentThermalFrames.filter(item => newest - item.captured_at_unix <= 2.5);
+  const samples = eligible.slice(-CALIBRATION_SAMPLE_COUNT);
+  if (samples.length < CALIBRATION_SAMPLE_COUNT) {
+    throw new Error(`Collecting thermal samples (${samples.length}/${CALIBRATION_SAMPLE_COUNT}). Hold still for another second.`);
+  }
+  return samples;
 }
 
-function showBurnerStep() {
-  const burner = BURNERS[calibrationSession.index];
-  calibrationStep.textContent = `STEP ${calibrationSession.index + 1} OF 4 · ${burner.toUpperCase()}`;
-  calibrationTitle.textContent = `Map the ${burner} burner`;
-  calibrationText.textContent = `Turn all other burners off. Click the center of the ${burner} burner in the camera image, then heat it on low or medium and wait for a clear warm spot.`;
-  calibrationAction.textContent = 'Capture thermal hot spot';
+function medianThermalFrame(samples) {
+  return samples[0].frame.map((_, index) => median(samples.map(sample => sample.frame[index])));
+}
+
+function stableChangedPoint(baseline, samples) {
+  const points = [];
+  samples.forEach(sample => {
+    try { points.push(hottestChangedPoint(baseline, sample.frame)); } catch (_) { /* Reject frames without a clear hot target. */ }
+  });
+  if (points.length < Math.min(4, samples.length)) throw new Error('The heated target is not stable or distinct enough. Hold it still and wait for a clearer hot spot.');
+  const x = median(points.map(point => point[0]));
+  const y = median(points.map(point => point[1]));
+  const spread = Math.sqrt(points.reduce((sum, point) => sum + (point[0] - x) ** 2 + (point[1] - y) ** 2, 0) / points.length);
+  return { point: [x, y], spread, sampleCount: points.length };
+}
+
+function renderCalibrationProgress() {
+  calibrationProgress.innerHTML = calibrationSession.targets.map((target, index) => {
+    const state = index < calibrationSession.points.length ? 'done' : index === calibrationSession.index ? 'active' : '';
+    const current = state === 'active' ? ' aria-current="step"' : '';
+    return `<i class="${state}" title="${target}"${current}></i>`;
+  }).join('');
+}
+
+function calibrationTargetsFor(profile) {
+  return profile === 'pan' ? PAN_CALIBRATION_TARGETS : BURNERS;
+}
+
+function profileDisplayName(profile) {
+  return profile === 'pan' ? 'Pan surface' : 'Cooktop plane';
+}
+
+function showCalibrationStep() {
+  const target = calibrationSession.targets[calibrationSession.index];
+  const count = calibrationSession.targets.length;
+  calibrationStep.textContent = `STEP ${calibrationSession.index + 1} OF ${count} · ${target.toUpperCase()}`;
+  calibrationTitle.textContent = `Map ${target}`;
+  calibrationText.textContent = calibrationSession.profile === 'pan'
+    ? `Move the warm, empty pan to the ${target.toLowerCase()} area visible in the camera. Click its center, hold it completely still while eight new frames collect, then capture.`
+    : `Turn all other burners off. Click the center of the ${target} burner, warm only that location, and hold steady while eight new frames collect.`;
+  calibrationAction.textContent = 'Click target center first';
   calibrationAction.disabled = true;
   calibrationMarker.hidden = true;
   renderCalibrationProgress();
 }
 
-function startCalibration() {
+function startCalibration(profile = calibrationProfile.value) {
   if (!cameraReady()) { message('Connect the RGB camera before calibration.', true); return; }
+  calibrationProfile.value = profile;
   selectView('camera');
   document.querySelector('.viewer').classList.add('calibrating');
-  calibrationSession = { index: -1, points: [], baseline: null, rgb: null };
+  const targets = calibrationTargetsFor(profile);
+  calibrationSession = { profile, targets, index: -1, points: [], baseline: null, rgb: null, verifying: false };
   calibrationPanel.hidden = false;
-  calibrationStep.textContent = 'THERMAL ALIGNMENT · BASELINE';
-  calibrationTitle.textContent = 'Start with a cold cooktop';
-  calibrationText.textContent = 'Turn every burner off and let the cooktop cool. Stay present, then capture the cold thermal baseline.';
-  calibrationAction.textContent = 'Capture cold baseline';
+  calibrationQuality.hidden = true;
+  calibrationStep.textContent = `${profileDisplayName(profile).toUpperCase()} ALIGNMENT · BASELINE`;
+  calibrationTitle.textContent = profile === 'pan' ? 'Start with the warm pan out of view' : 'Start with a cool cooktop';
+  calibrationText.textContent = profile === 'pan'
+    ? 'Warm an empty pan, then move it safely out of the camera and thermal view. Hold the scene still for one second and capture the background.'
+    : 'Turn every burner off and let the cooktop cool. Hold the scene still for one second and capture the background.';
+  calibrationAction.textContent = `Capture ${CALIBRATION_SAMPLE_COUNT}-frame baseline`;
   calibrationAction.disabled = !latestThermalData?.frame;
   calibrationBack.hidden = true;
-  calibrationProgress.innerHTML = BURNERS.map(() => '<i></i>').join('');
+  calibrationProgress.innerHTML = targets.map(() => '<i></i>').join('');
   clearInterval(thermalTimer);
-  thermalTimer = setInterval(updateThermal, 250);
+  thermalTimer = setInterval(updateThermal, THERMAL_POLL_MS);
   updateThermal();
 }
 
 function stopCalibration() {
+  const session = calibrationSession;
+  if (session?.pendingDocument && !session.accepted) {
+    const fallback = calibrationDocument?.active_profile;
+    if (!fallback || !activateCalibrationProfile(fallback)) thermalCalibration = null;
+  }
   calibrationSession = null;
   calibrationPanel.hidden = true;
+  calibrationQuality.hidden = true;
+  calibrationBack.hidden = true;
   calibrationMarker.hidden = true;
   document.querySelector('.viewer').classList.remove('calibrating');
   if (activeView === 'camera') { clearInterval(thermalTimer); thermalTimer = null; }
@@ -752,14 +995,14 @@ function videoPointFromClick(event) {
   const source = cameraElement(); const dimensions = cameraDimensions();
   const rect = source.getBoundingClientRect();
   const sourceWidth = dimensions.width; const sourceHeight = dimensions.height;
-  const scale = Math.max(rect.width / sourceWidth, rect.height / sourceHeight);
+  const scale = Math.min(rect.width / sourceWidth, rect.height / sourceHeight);
   const visibleWidth = sourceWidth * scale; const visibleHeight = sourceHeight * scale;
-  const cropX = (visibleWidth - rect.width) / 2; const cropY = (visibleHeight - rect.height) / 2;
-  return [(event.clientX - rect.left + cropX) / scale, (event.clientY - rect.top + cropY) / scale];
+  const offsetX = (rect.width - visibleWidth) / 2; const offsetY = (rect.height - visibleHeight) / 2;
+  return [(event.clientX - rect.left - offsetX) / scale, (event.clientY - rect.top - offsetY) / scale];
 }
 
 function selectCalibrationPoint(event) {
-  if (!calibrationSession || calibrationSession.index < 0) return;
+  if (!calibrationSession || calibrationSession.index < 0 || calibrationSession.verifying) return;
   calibrationSession.rgb = videoPointFromClick(event);
   const dimensions = cameraDimensions();
   if (calibrationSession.rgb[0] < 0 || calibrationSession.rgb[0] > dimensions.width || calibrationSession.rgb[1] < 0 || calibrationSession.rgb[1] > dimensions.height) {
@@ -770,8 +1013,11 @@ function selectCalibrationPoint(event) {
   calibrationMarker.style.left = `${event.clientX - viewerRect.left}px`;
   calibrationMarker.style.top = `${event.clientY - viewerRect.top}px`;
   calibrationMarker.hidden = false;
-  calibrationAction.disabled = false;
-  calibrationText.textContent = `${BURNERS[calibrationSession.index]} center selected. Heat only this burner, wait for the pot or burner to become clearly warm, then capture the hot spot.`;
+  calibrationSession.sampleFrames = [];
+  calibrationAction.disabled = true;
+  calibrationAction.textContent = `Hold still · 0/${CALIBRATION_SAMPLE_COUNT}`;
+  const target = calibrationSession.targets[calibrationSession.index];
+  calibrationText.textContent = `${target} center selected. Keep the heated target still while new thermal frames are collected.`;
 }
 video.addEventListener('click', selectCalibrationPoint);
 remoteVideo.addEventListener('click', selectCalibrationPoint);
@@ -779,42 +1025,136 @@ document.querySelector('.viewer').addEventListener('click', selectThermalPixel);
 
 calibrationAction.addEventListener('click', async () => {
   try {
-    if (!latestThermalData?.frame) throw new Error('No live thermal frame is available');
-    if (calibrationSession.index < 0) {
-      calibrationSession.baseline = [...latestThermalData.frame];
-      calibrationSession.index = 0;
-      showBurnerStep();
+    if (calibrationSession?.verifying) {
+      const score = calibrationSession.quality.score;
+      const response = await fetch('/api/thermal-calibration', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(calibrationSession.pendingDocument),
+      });
+      if (!response.ok) throw new Error(`Could not save calibration (${response.status})`);
+      calibrationDocument = calibrationSession.pendingDocument;
+      calibrationSession.accepted = true;
+      activateCalibrationProfile(calibrationSession.profile);
+      stopCalibration();
+      message(`Calibration accepted and saved · quality ${score}/100.`, false);
       return;
     }
-    if (!calibrationSession.rgb) throw new Error('Click the burner center in the camera image first');
-    const thermalPoint = hottestChangedPoint(calibrationSession.baseline, latestThermalData.frame);
-    calibrationSession.points.push({ name: BURNERS[calibrationSession.index], rgb: calibrationSession.rgb, thermal: thermalPoint });
-    calibrationSession.baseline = [...latestThermalData.frame];
+    if (!latestThermalData?.frame) throw new Error('No live thermal frame is available');
+    const samples = calibrationFrameStack();
+    if (calibrationSession.index < 0) {
+      calibrationSession.baseline = medianThermalFrame(samples);
+      calibrationSession.index = 0;
+      showCalibrationStep();
+      return;
+    }
+    if (!calibrationSession.rgb) throw new Error('Click the target center in the camera image first');
+    const thermalEstimate = stableChangedPoint(calibrationSession.baseline, samples);
+    calibrationSession.points.push({
+      name: calibrationSession.targets[calibrationSession.index],
+      rgb: calibrationSession.rgb,
+      thermal: thermalEstimate.point,
+      thermal_spread_px: Math.round(thermalEstimate.spread * 100) / 100,
+      sample_count: thermalEstimate.sampleCount,
+    });
+    calibrationSession.baseline = medianThermalFrame(samples);
     calibrationSession.index += 1;
     calibrationSession.rgb = null;
-    if (calibrationSession.index < BURNERS.length) { showBurnerStep(); return; }
+    calibrationSession.sampleFrames = null;
+    if (calibrationSession.index < calibrationSession.targets.length) { showCalibrationStep(); return; }
     const homography = homographyFromPoints(calibrationSession.points);
     const dimensions = cameraDimensions();
-    const payload = { homography, points: calibrationSession.points, rgb_width: dimensions.width, rgb_height: dimensions.height, thermal_width: 32, thermal_height: 24, rgb_flipped: flipped };
-    const response = await fetch('/api/thermal-calibration', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-    if (!response.ok) throw new Error(`Could not save calibration (${response.status})`);
-    thermalCalibration = payload;
-    calibrationState.textContent = 'Calibrated · saved locally';
-    stopCalibration(); selectView('overlay'); updateThermal();
-    message('Thermal alignment saved. Turn every burner off and verify the overlay.', false);
+    const quality = calibrationQualityFor(calibrationSession.points, homography, dimensions);
+    const profile = {
+      profile: calibrationSession.profile,
+      plane: calibrationSession.profile === 'pan' ? 'pan-surface-height' : 'cooktop',
+      warp: calibrationSession.profile === 'pan' ? 'residual-idw' : 'homography',
+      homography,
+      points: calibrationSession.points,
+      quality,
+      rgb_width: dimensions.width,
+      rgb_height: dimensions.height,
+      thermal_width: 32,
+      thermal_height: 24,
+      rgb_flipped: flipped,
+    };
+    const pendingDocument = JSON.parse(JSON.stringify(calibrationDocument || { version: 2, active_profile: calibrationSession.profile, profiles: {} }));
+    pendingDocument.version = 2;
+    pendingDocument.active_profile = calibrationSession.profile;
+    pendingDocument.profiles[calibrationSession.profile] = profile;
+    thermalCalibration = profile;
+    calibrationProfile.value = calibrationSession.profile;
+    calibrationState.textContent = `${profileDisplayName(calibrationSession.profile)} · unsaved preview`;
+    calibrationSession.quality = quality;
+    calibrationSession.pendingDocument = pendingDocument;
+    calibrationSession.verifying = true;
+    document.querySelector('.viewer').classList.remove('calibrating');
+    selectView('overlay');
+    calibrationStep.textContent = `VERIFY · ${quality.grade.toUpperCase()}`;
+    calibrationTitle.textContent = `Alignment quality ${quality.score}/100`;
+    calibrationText.textContent = 'Move the warm target to several positions and pause at each one. If the overlay settles over it accurately, accept; if not, redo this profile.';
+    calibrationQuality.innerHTML = `<span><b>${quality.rmse_px}px</b>fit RMSE</span><span><b>${quality.max_error_px}px</b>maximum error</span><span><b>${quality.mean_thermal_spread_px}px</b>thermal spread</span>`;
+    calibrationQuality.hidden = false;
+    calibrationProgress.innerHTML = calibrationSession.targets.map(() => '<i class="done"></i>').join('');
+    calibrationAction.textContent = 'Looks aligned · finish';
+    calibrationAction.disabled = false;
+    calibrationBack.textContent = 'Redo profile';
+    calibrationBack.hidden = false;
+    updateThermal();
+    message(`Calibration preview · ${quality.grade.toLowerCase()} quality (${quality.score}/100). Verify before saving.`, quality.score < 65);
   } catch (error) { message(error.message, true); calibrationText.textContent = error.message; }
 });
 
-document.querySelector('#calibrateThermal').addEventListener('click', startCalibration);
+calibrationBack.addEventListener('click', () => {
+  const profile = calibrationSession?.profile || calibrationProfile.value;
+  stopCalibration();
+  startCalibration(profile);
+});
+document.querySelector('#calibrateThermal').addEventListener('click', () => startCalibration(calibrationProfile.value));
 document.querySelector('#closeCalibration').addEventListener('click', stopCalibration);
+
+function normalizeCalibrationDocument(data) {
+  if (data?.profiles) return { version: 2, active_profile: data.active_profile, profiles: data.profiles };
+  if (data?.homography && data?.points) {
+    const { calibrated: _calibrated, ...legacyProfile } = data;
+    return { version: 2, active_profile: 'cooktop', profiles: { cooktop: { ...legacyProfile, profile: 'cooktop', plane: 'cooktop' } } };
+  }
+  return { version: 2, active_profile: 'pan', profiles: {} };
+}
+
+function activateCalibrationProfile(profileName) {
+  const profile = calibrationDocument?.profiles?.[profileName];
+  calibrationProfile.value = profileName;
+  if (!profile) {
+    thermalCalibration = null;
+    calibrationState.textContent = `${profileDisplayName(profileName)} · not calibrated`;
+    return false;
+  }
+  thermalCalibration = profile;
+  calibrationDocument.active_profile = profileName;
+  const score = profile.quality?.score;
+  calibrationState.textContent = `${profileDisplayName(profileName)}${Number.isFinite(score) ? ` · ${score}/100` : ' · legacy'}`;
+  updateThermalMarkers();
+  return true;
+}
 
 async function loadCalibration() {
   try {
     const response = await fetch('/api/thermal-calibration', { cache: 'no-store' });
     const data = await response.json();
-    if (data.calibrated) { thermalCalibration = data; calibrationState.textContent = 'Calibrated · saved locally'; }
+    calibrationDocument = normalizeCalibrationDocument(data.calibrated ? data : null);
+    activateCalibrationProfile(calibrationDocument.active_profile || (calibrationDocument.profiles.pan ? 'pan' : 'cooktop'));
   } catch (_) { /* The site remains usable without saved alignment. */ }
 }
+
+calibrationProfile.addEventListener('change', async () => {
+  const profileName = calibrationProfile.value;
+  if (!activateCalibrationProfile(profileName)) return;
+  try {
+    await fetch('/api/thermal-calibration', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(calibrationDocument) });
+    if (latestThermalData?.frame) { drawThermal(latestThermalData); updatePrediction(latestThermalData); }
+  } catch (_) { /* The selected profile still applies for this browser session. */ }
+});
 
 function selectView(view) {
   activeView = view;
@@ -836,7 +1176,7 @@ function selectView(view) {
     button.setAttribute('aria-pressed', String(active));
   });
   clearInterval(thermalTimer);
-  thermalTimer = usesThermal || currentPage === 'livePage' ? setInterval(updateThermal, 250) : null;
+  thermalTimer = usesThermal || currentPage === 'livePage' ? setInterval(updateThermal, THERMAL_POLL_MS) : null;
   thermalEmpty.hidden = !usesThermal;
   thermalScale.hidden = true;
   if (usesThermal) updateThermal(); else message(cameraReady() ? 'Camera ready. Frame still water inside the oval.' : 'Waiting for camera access.');
@@ -878,10 +1218,20 @@ function updateDebug(recorderMessage) {
   const dimensions = cameraDimensions();
   if (USE_SHARED_PI_CAMERA && cameraReady()) debugCamera.textContent = `${dimensions.width}×${dimensions.height} · shared Pi C920${Number.isFinite(remoteFrameAge) ? ` · ${remoteFrameAge.toFixed(2)}s old` : ''}`;
   else debugCamera.textContent = settings.width ? `${settings.width}×${settings.height} @ ${Math.round(settings.frameRate || 0)}fps` : 'Not connected';
-  if (latestThermalData?.available) debugThermal.textContent = `${latestThermalData.width}×${latestThermalData.height} · ${latestThermalData.healthy ? 'healthy' : 'unhealthy'}`;
+  if (latestThermalData?.available) {
+    const requestedRate = latestThermalData.requested_refresh_hz;
+    const activeRate = latestThermalData.refresh_hz || 4;
+    const rateText = requestedRate && requestedRate !== activeRate ? `${activeRate} Hz fallback` : `${activeRate} Hz`;
+    debugThermal.textContent = `${latestThermalData.width}×${latestThermalData.height} · ${rateText} · ${latestThermalData.healthy ? 'healthy' : 'unhealthy'}`;
+  }
   else if (!runStartedAt) debugThermal.textContent = 'Waiting for data';
   const thermalAge = latestThermalData?.last_frame_age_seconds;
-  if (Number.isFinite(thermalAge)) debugThermalAge.textContent = `${thermalAge.toFixed(3)}s`;
+  if (Number.isFinite(thermalAge)) {
+    const skew = Number.isFinite(remoteFrameCapturedAt) && Number.isFinite(latestThermalData?.captured_at_unix)
+      ? Math.abs(latestThermalData.captured_at_unix - remoteFrameCapturedAt)
+      : null;
+    debugThermalAge.textContent = `${thermalAge.toFixed(3)}s${skew === null ? '' : ` · RGB Δ${skew.toFixed(3)}s`}`;
+  }
   else if (!runStartedAt) debugThermalAge.textContent = '—';
   debugMode.textContent = `${activeView} · ${label.replace('-', ' ')}`;
   debugFrames.textContent = String(runFrameCount);
@@ -901,6 +1251,7 @@ function applyPreferences() {
   debugPanel.hidden = !preferences.showDiagnostics;
   document.querySelectorAll('[data-temperature-unit]').forEach(button => button.classList.toggle('active', button.dataset.temperatureUnit === preferences.temperatureUnit));
   labelCookingScale();
+  updatePanTargetLabels();
   document.querySelector('.viewer').classList.toggle('pixel-inspector', preferences.inspectThermalPixel && ['thermal', 'split', 'overlay'].includes(activeView));
   updateThermalMarkers();
   drawMedianRoiOverlay();
@@ -947,7 +1298,7 @@ async function publishRelayFrame() {
 
 function startRelayPublisher() {
   clearInterval(relayPublishTimer);
-  relayPublishTimer = setInterval(publishRelayFrame, 250);
+  relayPublishTimer = setInterval(publishRelayFrame, THERMAL_POLL_MS);
   publishRelayFrame();
 }
 
@@ -959,6 +1310,7 @@ async function refreshRemoteFrame() {
     const response = await fetchWithTimeout('/api/live/rgb', { cache: 'no-store' }, 2000);
     if (!response.ok) throw new Error(response.status === 503 ? 'Waiting for the Raspberry Pi camera' : `camera relay failed (${response.status})`);
     remoteFrameAge = Number(response.headers.get('X-CookAlong-Frame-Age'));
+    remoteFrameCapturedAt = Number(response.headers.get('X-CookAlong-Captured-At'));
     nextUrl = URL.createObjectURL(await response.blob());
     const previousUrl = remoteFrameUrl;
     remoteVideo.src = nextUrl;
@@ -977,7 +1329,7 @@ async function refreshRemoteFrame() {
     if (nextUrl) URL.revokeObjectURL(nextUrl);
     remoteRelayConnected = false;
     if (remoteFrameUrl) URL.revokeObjectURL(remoteFrameUrl);
-    remoteFrameUrl = null; remoteFrameAge = null;
+    remoteFrameUrl = null; remoteFrameAge = null; remoteFrameCapturedAt = null;
     remoteVideo.removeAttribute('src');
     empty.hidden = false; empty.style.display = '';
     live.hidden = true; capture.disabled = true;
@@ -994,7 +1346,7 @@ function startRemoteCamera() {
   start.textContent = 'Reconnect shared camera';
   applyOrientation(localStorage.getItem(orientationKey()) !== 'false');
   clearInterval(relayRefreshTimer);
-  relayRefreshTimer = setInterval(refreshRemoteFrame, 250);
+    relayRefreshTimer = setInterval(refreshRemoteFrame, THERMAL_POLL_MS);
   refreshRemoteFrame();
 }
 
@@ -1360,17 +1712,17 @@ function pageFromHash() {
 function setPredictionMode(mode) {
   const customId = mode.startsWith('custom:') ? mode.slice(7) : null;
   const customRecipe = customId ? customRecipes.find(recipe => recipe.id === customId) : null;
-  predictionMode = ['water', 'eggs', 'pasta'].includes(mode) || customRecipe ? mode : 'water';
+  predictionMode = ['water', 'pan', 'eggs', 'pasta'].includes(mode) || customRecipe ? mode : 'water';
   predictorMode.value = predictionMode;
   const isCustom = Boolean(customRecipe);
-  waterPredictionCard.hidden = predictionMode !== 'water'; eggPredictionCard.hidden = predictionMode !== 'eggs'; pastaPredictionCard.hidden = predictionMode !== 'pasta'; customPredictionCard.hidden = !isCustom;
-  waterInstructions.hidden = predictionMode !== 'water'; eggInstructions.hidden = predictionMode !== 'eggs'; pastaInstructions.hidden = predictionMode !== 'pasta'; customInstructions.hidden = !isCustom;
-  waterLabelControls.hidden = predictionMode !== 'water'; eggLabelControls.hidden = predictionMode !== 'eggs'; pastaLabelControls.hidden = predictionMode !== 'pasta'; customLabelControls.hidden = !isCustom;
+  waterPredictionCard.hidden = predictionMode !== 'water'; panPredictionCard.hidden = predictionMode !== 'pan'; eggPredictionCard.hidden = predictionMode !== 'eggs'; pastaPredictionCard.hidden = predictionMode !== 'pasta'; customPredictionCard.hidden = !isCustom;
+  waterInstructions.hidden = predictionMode !== 'water'; panInstructions.hidden = predictionMode !== 'pan'; eggInstructions.hidden = predictionMode !== 'eggs'; pastaInstructions.hidden = predictionMode !== 'pasta'; customInstructions.hidden = !isCustom;
+  waterLabelControls.hidden = predictionMode !== 'water'; panLabelControls.hidden = predictionMode !== 'pan'; eggLabelControls.hidden = predictionMode !== 'eggs'; pastaLabelControls.hidden = predictionMode !== 'pasta'; customLabelControls.hidden = !isCustom;
   if (customRecipe && activeCustomRecipe?.id !== customRecipe.id) renderCustomRecipe(customRecipe, !runStartedAt);
   if (!customRecipe) activeCustomRecipe = null;
   localStorage.setItem('cookalong-prediction-mode', predictionMode);
   if (!runStartedAt) {
-    const defaultLabels = { water: 'still-water', eggs: 'pan-preheating', pasta: 'water-heating' };
+    const defaultLabels = { water: 'still-water', pan: 'pan-cold', eggs: 'pan-preheating', pasta: 'water-heating' };
     applyRunLabel(defaultLabels[predictionMode]);
   }
   if (latestThermalData?.frame) updatePrediction(latestThermalData);
@@ -1413,6 +1765,13 @@ recipeForm.addEventListener('submit', async event => {
   } finally { submit.disabled = false; }
 });
 predictorMode.addEventListener('change', () => setPredictionMode(predictorMode.value));
+panTargetSetting.value = panTarget;
+panTargetSetting.addEventListener('change', () => {
+  panTarget = PAN_TARGETS[panTargetSetting.value] ? panTargetSetting.value : 'medium';
+  localStorage.setItem('cookalong-pan-target', panTarget);
+  updatePanTargetLabels();
+  if (latestThermalData?.frame) updatePrediction(latestThermalData);
+});
 eggTimerToggle.addEventListener('click', () => {
   eggStartedAt = eggStartedAt ? null : Date.now();
   if (eggStartedAt) document.querySelector('[data-label="egg-added"]').click();

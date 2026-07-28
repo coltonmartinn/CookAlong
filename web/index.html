@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101713">
   <title>CookAlong</title>
-  <link rel="stylesheet" href="styles.css?v=25">
+  <link rel="stylesheet" href="styles.css?v=35">
 </head>
 <body>
   <header class="topbar">
@@ -27,7 +27,7 @@
     <section class="intro">
       <p class="eyebrow">CAMERA SETUP</p>
       <h1>Align the view<br><em>before you cook</em></h1>
-      <p class="lede">Configure the fixed RGB camera and align the MLX90640 heatmap with the four burner centers.</p>
+      <p class="lede">Configure the fixed RGB camera and align the MLX90640 at cooktop or pan-surface height.</p>
     </section>
     <section class="studio">
       <div id="calibrationViewerMount" class="viewer-mount">
@@ -46,7 +46,6 @@
             <canvas id="canvas" hidden></canvas>
             <canvas id="relayCanvas" hidden></canvas>
             <div id="thermalEmpty" class="thermal-empty" hidden><b>Thermal view unavailable</b><span>Waiting for the MLX90640.</span></div>
-            <div id="thermalScale" class="thermal-scale" hidden title="Fixed cooking-temperature color scale"><span id="thermalMin">100°F</span><i></i><span id="thermalMax">450°F+</span></div>
             <div id="hottestMarker" class="hottest-marker" hidden><i></i><span id="hottestMarkerLabel">—</span></div>
             <div id="selectedPixelMarker" class="hottest-marker selected-pixel-marker" hidden><i></i><span id="selectedPixelLabel">—</span></div>
             <div id="calibrationMarker" class="calibration-marker" hidden></div>
@@ -55,6 +54,9 @@
               <button id="start" class="primary">Enable camera</button>
             </div>
             <div id="live" class="live" hidden><i></i> LIVE</div>
+          </div>
+          <div id="thermalScale" class="thermal-scale" hidden title="Fixed cooking-temperature color scale">
+            <span id="thermalMin">100°F</span><i></i><span id="thermalMax">450°F+</span>
           </div>
           <section class="tips" aria-label="Camera guidance">
             <article><b>CAMERA POSITION</b><p>Keep cameras fixed. Movement, rotation, or zoom changes require a new alignment.</p></article>
@@ -70,6 +72,7 @@
           <button id="closeCalibration" class="calibration-close" aria-label="Close calibration">×</button>
           <small id="calibrationStep">THERMAL ALIGNMENT</small><b id="calibrationTitle">Start with a cold cooktop</b>
           <p id="calibrationText">Turn every burner off and let the cooktop cool, then capture a baseline.</p>
+          <div id="calibrationQuality" class="calibration-quality" hidden></div>
           <div class="calibration-actions"><button id="calibrationBack" hidden>Back</button><button id="calibrationAction" class="primary">Capture cold baseline</button></div>
           <div id="calibrationProgress" class="calibration-dots" aria-label="Calibration progress"></div>
         </div>
@@ -78,7 +81,9 @@
         <select id="camera" disabled><option>Enable camera first</option></select>
         <div id="zoomControl" class="zoom-control" hidden><label for="cameraZoom">Camera zoom <output id="zoomValue">1.00×</output></label><input id="cameraZoom" type="range" min="100" max="500" step="1" value="100"></div>
         <button id="rotate" class="orientation" type="button" disabled aria-pressed="true"><span class="rotate-icon">↻</span><span><b>Cook-facing view</b><small>Rotated 180°</small></span></button>
-        <button id="calibrateThermal" class="orientation" type="button"><span class="rotate-icon">⌖</span><span><b>Align thermal image</b><small id="calibrationState">Four-burner calibration</small></span></button>
+        <label for="calibrationProfile">Alignment profile</label>
+        <select id="calibrationProfile"><option value="pan">Pan surface · 9 points</option><option value="cooktop">Cooktop plane · 4 burners</option></select>
+        <button id="calibrateThermal" class="orientation" type="button"><span class="rotate-icon">⌖</span><span><b>Align thermal image</b><small id="calibrationState">Pan profile · not calibrated</small></span></button>
         <div class="calibration-note"><b>Calibration only</b><p>Use the Live page to record runs and view experimental predictions.</p></div>
       </aside>
     </section>
@@ -92,11 +97,15 @@
     </section>
     <section class="studio live-studio">
       <div id="liveViewerMount" class="viewer-mount">
-        <label class="predictor-mode" for="predictorMode"><span>What do you want to predict?</span><select id="predictorMode"><option value="water">Boiling water</option><option value="eggs">Eggs</option><option value="pasta">Pasta</option></select></label>
+        <label class="predictor-mode" for="predictorMode"><span>What do you want to cook?</span><select id="predictorMode"><option value="water">Boiling water</option><option value="pan">Preheat a pan</option><option value="eggs">Eggs</option><option value="pasta">Pasta</option></select></label>
         <div id="liveVisualSlot"></div>
         <section id="waterInstructions" class="cooking-instructions" aria-labelledby="waterInstructionsHeading">
           <div><small>BOILING WATER · INSTRUCTIONS</small><h2 id="waterInstructionsHeading">Record one continuous heating cycle</h2></div>
           <ol><li><b>Start cold</b><span>Fill the pot, select Still, and start the run before turning on the burner.</span></li><li><b>Heat continuously</b><span>Keep the pot, cameras, and burner setting fixed.</span></li><li><b>Mark simmer</b><span>Select Simmer when small sustained bubbles appear.</span></li><li><b>Mark rolling boil</b><span>Select Rolling boil when vigorous bubbling continues across the surface.</span></li><li><b>Capture cooling</b><span>Turn off the burner, record another 30–60 seconds, then stop the run.</span></li></ol>
+        </section>
+        <section id="panInstructions" class="cooking-instructions" aria-labelledby="panInstructionsHeading" hidden>
+          <div><small>PAN PREHEAT · INSTRUCTIONS</small><h2 id="panInstructionsHeading">Bring an empty pan into a useful cooking range</h2></div>
+          <ol><li><b>Place the pan</b><span>Center an empty, dry pan over a calibrated burner before turning on the heat.</span></li><li><b>Choose a target</b><span>Use Gentle for delicate foods, Medium for everyday sautéing, or High/Sear for brief high-heat cooking.</span></li><li><b>Heat gradually</b><span>Start the run, select Cold, and use moderate burner changes to avoid overshooting.</span></li><li><b>Watch the trend</b><span>Ready means the measured pan region is inside the selected band; “rising fast” means it may still overshoot.</span></li><li><b>Add food safely</b><span>Use appropriate cookware and oil. Surface estimates vary by pan material and do not replace safe cooking practices.</span></li></ol>
         </section>
         <section id="eggInstructions" class="cooking-instructions" aria-labelledby="eggInstructionsHeading" hidden>
           <div><small>EGG ASSIST · INSTRUCTIONS</small><h2 id="eggInstructionsHeading">Preheat, add eggs, and label visible changes</h2></div>
@@ -127,6 +136,24 @@
             <div><dt>Training progress</dt><dd id="predictionTraining">—</dd></div>
           </dl>
           <small class="prediction-disclaimer">Experimental estimate only. Never use it to leave the stove unattended.</small>
+        </section>
+
+        <section id="panPredictionCard" class="prediction-card pan-prediction-card waiting-signal" aria-labelledby="panPredictionHeading" hidden>
+          <div class="prediction-kicker"><i></i><span>Pan Preheat · thermal guidance v0.1</span></div>
+          <h2 id="panPredictionHeading">Estimated time to selected range</h2>
+          <output id="panPredictionStatus" class="prediction-eta">--:--</output>
+          <p id="panPredictionSummary">Waiting for the calibrated pan region to warm.</p>
+          <div class="prediction-meter"><i id="panPredictionProgress"></i></div>
+          <label class="pan-target-control" for="panTargetSetting"><span>Cooking range</span><select id="panTargetSetting"><option value="gentle">Gentle · 120–150°C</option><option value="medium">Medium · 160–190°C</option><option value="high">High / sear · 200–230°C</option></select></label>
+          <dl class="prediction-details">
+            <div><dt>Model thinks</dt><dd id="panPredictionState">Waiting</dd></div>
+            <div><dt>Pan ROI</dt><dd id="panPredictionTemperature">—</dd></div>
+            <div><dt>Target band</dt><dd id="panPredictionTarget">160–190°C</dd></div>
+            <div><dt>Heating rate</dt><dd id="panPredictionSlope">—</dd></div>
+            <div><dt>Active burner</dt><dd id="panPredictionBurner">—</dd></div>
+            <div><dt>Temperature trend</dt><dd id="panPredictionTrend">Waiting</dd></div>
+          </dl>
+          <small class="prediction-disclaimer">Experimental surface estimate. Pan finish, reflections, oil, and food can change infrared readings.</small>
         </section>
 
         <section id="eggPredictionCard" class="prediction-card egg-prediction-card" aria-labelledby="eggPredictionHeading" hidden>
@@ -183,6 +210,9 @@
         <div class="divider"></div>
         <div id="waterLabelControls"><div class="step ground-truth-step"><span>01</span><div><small>GROUND TRUTH</small><b>You're labeling: Water</b><small>Update the label as the visible state changes.</small></div></div>
           <div class="labels" role="group" aria-label="Water capture label"><button class="label active" data-label="still-water">Still</button><button class="label" data-label="simmer">Simmer</button><button class="label" data-label="rolling-boil">Rolling boil</button></div>
+        </div>
+        <div id="panLabelControls" hidden><div class="step ground-truth-step"><span>01</span><div><small>GROUND TRUTH</small><b>You're labeling: Pan preheat</b><small>Mark the observed stage while the assistant tracks surface temperature.</small></div></div>
+          <div class="labels egg-labels" role="group" aria-label="Pan preheat capture label"><button class="label" data-label="pan-cold">Cold</button><button class="label" data-label="pan-heating">Heating</button><button class="label" data-label="pan-ready">Ready</button><button class="label" data-label="pan-too-hot">Too hot</button></div>
         </div>
         <div id="eggLabelControls" hidden><div class="step ground-truth-step"><span>01</span><div><small>GROUND TRUTH</small><b>You're labeling: Egg stage</b><small>Update the label as the pan and eggs change.</small></div></div>
           <div class="labels egg-labels" role="group" aria-label="Egg capture label"><button class="label" data-label="pan-preheating">Preheating</button><button class="label" data-label="egg-added">Egg added</button><button class="label" data-label="white-setting">White setting</button><button class="label" data-label="egg-done">Done</button></div>
@@ -296,6 +326,6 @@
       <div class="settings-footer"><p id="settingsStatus">Preferences are stored only in this browser.</p><button id="resetSettings" type="button">Reset defaults</button></div>
     </section>
   </main>
-  <script src="app.js?v=39"></script>
+  <script src="app.js?v=53"></script>
 </body>
 </html>

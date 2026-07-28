@@ -12,7 +12,7 @@ class CameraSource:
         self,
         capture_factory: Callable[[], object] | None = None,
         jpeg_encoder: Callable[[object], tuple[bytes, int, int]] | None = None,
-        refresh_hz: int = 4,
+        refresh_hz: int = 8,
     ):
         self._capture_factory = capture_factory or self._make_capture
         self._jpeg_encoder = jpeg_encoder or self._encode_jpeg

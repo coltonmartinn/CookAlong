@@ -4,16 +4,23 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import statistics
 from datetime import datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from camera_source import CameraSource
-from recipe_store import RecipeStore
-from run_recorder import RunRecorder
-from thermal_source import ThermalSource
+try:
+    from .camera_source import CameraSource
+    from .recipe_store import RecipeStore
+    from .run_recorder import RunRecorder
+    from .thermal_source import ThermalSource
+except ImportError:  # Direct execution: python web/server.py
+    from camera_source import CameraSource
+    from recipe_store import RecipeStore
+    from run_recorder import RunRecorder
+    from thermal_source import ThermalSource
 
 ROOT = Path(__file__).resolve().parent
 CAPTURES = ROOT.parent / "captures"
@@ -24,6 +31,55 @@ THERMAL = ThermalSource()
 CAMERA = CameraSource()
 RUNS = RunRecorder(ROOT.parent / "runs")
 RECIPES = RecipeStore(ROOT.parent / "recipes" / "custom-recipes.json")
+
+
+def _valid_homography(matrix: object) -> bool:
+    return (
+        isinstance(matrix, list) and len(matrix) == 3
+        and all(
+            isinstance(row, list) and len(row) == 3
+            and all(isinstance(value, (int, float)) and math.isfinite(value) for value in row)
+            for row in matrix
+        )
+    )
+
+
+def _valid_calibration_points(points: object, minimum: int = 4) -> bool:
+    if not isinstance(points, list) or len(points) < minimum:
+        return False
+    for point in points:
+        if not isinstance(point, dict):
+            return False
+        for key in ("rgb", "thermal"):
+            coordinates = point.get(key)
+            if not (
+                isinstance(coordinates, list) and len(coordinates) == 2
+                and all(isinstance(value, (int, float)) and math.isfinite(value) for value in coordinates)
+            ):
+                return False
+    return True
+
+
+def validate_calibration_document(data: object) -> dict[str, object]:
+    if not isinstance(data, dict):
+        raise ValueError("Calibration payload must be an object")
+    if "profiles" not in data:
+        if not _valid_homography(data.get("homography")) or not _valid_calibration_points(data.get("points"), 4):
+            raise ValueError("At least four point pairs and a finite 3x3 homography are required")
+        return data
+    profiles = data.get("profiles")
+    if not isinstance(profiles, dict) or not profiles:
+        raise ValueError("At least one calibration profile is required")
+    for name, profile in profiles.items():
+        if name not in {"cooktop", "pan"} or not isinstance(profile, dict):
+            raise ValueError("Calibration profiles must be named cooktop or pan")
+        minimum = 9 if name == "pan" else 4
+        if not _valid_homography(profile.get("homography")) or not _valid_calibration_points(profile.get("points"), minimum):
+            raise ValueError(f"The {name} profile requires at least {minimum} point pairs and a finite 3x3 homography")
+    if data.get("active_profile") not in profiles:
+        raise ValueError("active_profile must name a saved calibration profile")
+    data["version"] = 2
+    return data
 
 
 def load_run_history() -> dict[str, object]:
@@ -218,14 +274,7 @@ class Handler(SimpleHTTPRequestHandler):
             if not 0 < length <= MAX_JSON_BYTES:
                 raise ValueError("Calibration payload is empty or too large")
             data = json.loads(self.rfile.read(length))
-            matrix = data.get("homography")
-            points = data.get("points")
-            if not (
-                isinstance(matrix, list) and len(matrix) == 3
-                and all(isinstance(row, list) and len(row) == 3 for row in matrix)
-                and isinstance(points, list) and len(points) == 4
-            ):
-                raise ValueError("Four point pairs and a 3x3 homography are required")
+            data = validate_calibration_document(data)
             data["saved_at"] = datetime.now().astimezone().isoformat()
             THERMAL_CALIBRATION.parent.mkdir(parents=True, exist_ok=True)
             temporary = THERMAL_CALIBRATION.with_suffix(".tmp")
@@ -253,6 +302,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header("Content-Length", str(len(frame)))
             self.send_header("X-CookAlong-Frame-Sequence", str(status["sequence"]))
             self.send_header("X-CookAlong-Frame-Age", f'{status["age_seconds"]:.3f}')
+            self.send_header("X-CookAlong-Captured-At", f'{status["captured_at_unix"]:.6f}')
             self.end_headers()
             self.wfile.write(frame)
             return

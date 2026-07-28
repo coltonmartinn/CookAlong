@@ -9,6 +9,40 @@ CookAlong is experimental software, not a safety device. Stay with the stove,
 follow the appliance manufacturer's instructions, and independently verify food
 temperature and doneness.
 
+Interface chrome—including legends, scales, controls, and status text—belongs
+outside the camera viewport so every captured pixel remains visible at all times.
+In Thermal, Side by side, and Overlay views, click a thermal pixel to pin its
+coordinates and live temperature. The selected-pixel crosshair and temperature
+label are an intentional exception to the no-viewport-chrome rule and match the
+hottest-pixel marker.
+Overlay view estimates the ambient thermal background on every frame and makes
+temperatures within 2.5°C of it transparent. This keeps the RGB camera clear
+without cutting off cooler pan edges merely because they are below the fixed
+cooking-scale floor. Visible temperature readings retain their normal heatmap
+colors and opacity.
+The visible cooking-temperature range is stretched from green through yellow and
+red to white, matching the scale displayed below the viewport.
+
+## Mobile product direction
+
+CookAlong is expected to become a mobile app. New interface work should therefore
+remain touch-first, responsive, usable without hover, and comfortable in a
+single-column phone layout. Primary controls should use at least 44px touch
+targets, camera pixels should remain unobscured except for intentional thermal
+markers, and sensor/prediction logic should stay separable from the browser UI so
+it can later sit behind a native mobile client.
+
+## Pan Preheat assistant
+
+Choose **Preheat a pan** in Live to track the calibrated pan region against one
+of three cooking ranges: Gentle (120–150°C), Medium (160–190°C), or High/Sear
+(200–230°C). The assistant reports the measured surface temperature, heating
+rate, trend, active burner, and readiness state, with warnings for rapid rise and
+overshoot. After collecting a stable trend, it estimates when a heating pan will
+enter the band or when an overheated cooling pan will return to it. Pan material,
+finish, reflections, oil, and food can change infrared readings, so these ranges
+are experimental surface guidance rather than safety or doneness measurements.
+
 ## Hardware and operating system
 
 The current setup is designed for:
@@ -87,14 +121,34 @@ mount.
 
 ### Align the RGB and thermal images
 
-Enable the camera and choose **Align thermal image**. With every burner off and
-cool, capture the cold baseline. For each prompted burner, click its center in
-the RGB image, heat only that burner on low or medium, wait for a clear
-temperature rise, and capture the thermal hot spot. Turn every burner off after
-the final point and verify the result in Overlay mode.
+Enable the camera, choose an **Alignment profile**, and select **Align thermal
+image**:
 
-Alignment is saved to `calibration/thermal-alignment.json`. Repeat alignment
-whenever a camera is moved, reoriented, or zoomed.
+- **Pan surface** (recommended for cooking assistants) maps nine positions at
+  the height of a warm, empty pan. Move the pan through the prompted 3×3 grid,
+  click its center in the RGB image, and hold it still while eight new thermal
+  frames are collected (normally one to two seconds).
+- **Cooktop plane** maps the four burner centers and remains useful for burner
+  location and residual-heat views.
+
+The guided flow combines eight frames per point, fits a least-squares homography,
+and uses the extra pan points for a smooth local residual warp that compensates
+for modest lens and height-dependent error. The final verification screen shows
+a 0–100 quality score, RGB reprojection RMSE, maximum error, and thermal-centroid
+spread. Pause the warm target at several positions during verification; redo the
+profile if the overlay does not settle over it accurately.
+
+Both profiles are saved together in `calibration/thermal-alignment.json`.
+Existing four-point files load automatically as the cooktop profile. Repeat the
+affected profile whenever a camera is moved, reoriented, or zoomed.
+
+RGB capture runs at 8 Hz. Thermal capture requests 8 Hz and automatically falls
+back to the previously reliable 4 Hz when the MLX90640/I²C bus reports frame
+read failures; Live diagnostics show the active rate. Diagnostics also show the
+actual timestamp difference as `RGB Δ`. A marker that aligns after the pan stops
+but trails during movement indicates timing skew rather than spatial
+calibration. For measurement and cooking guidance, let the pan settle before
+trusting a specific mapped pixel.
 
 ### Record and analyze a cooking run
 
