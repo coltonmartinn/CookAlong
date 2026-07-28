@@ -137,6 +137,7 @@
       <div id="liveViewerMount" class="viewer-mount">
         <label class="predictor-mode" for="predictorMode"><span>Cooking flow</span><select id="predictorMode"><option value="water">Boiling water</option><option value="pan">Preheat a pan</option><option value="eggs">Eggs</option><option value="pasta">Pasta</option></select></label>
         <div id="liveVisualSlot"></div>
+        <div class="cooking-instructions-shell">
         <section id="waterInstructions" class="cooking-instructions" aria-labelledby="waterInstructionsHeading">
           <div><small>BOILING WATER · INSTRUCTIONS</small><h2 id="waterInstructionsHeading">Record one continuous heating cycle</h2></div>
           <ol><li><b>Start cold</b><span>Fill the pot, select Still, and start the run before turning on the burner.</span></li><li><b>Heat continuously</b><span>Keep the pot, cameras, and burner setting fixed.</span></li><li><b>Mark simmer</b><span>Select Simmer when small sustained bubbles appear.</span></li><li><b>Mark rolling boil</b><span>Select Rolling boil when vigorous bubbling continues across the surface.</span></li><li><b>Capture cooling</b><span>Turn off the burner, record another 30–60 seconds, then stop the run.</span></li></ol>
@@ -162,6 +163,7 @@
           <button id="guidanceRepeat" type="button">Listen</button>
           <button id="voiceControl" type="button">Voice</button>
           <button id="guidanceNext" class="primary" type="button">Next step →</button>
+        </div>
         </div>
       </div>
       <aside class="controls live-controls">
