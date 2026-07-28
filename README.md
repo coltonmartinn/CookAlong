@@ -56,6 +56,13 @@ Readiness speech, cue sounds, and vibration are independent preferences.
 Voice-command listening remains an explicit Cook Mode action and every voice
 command has an equivalent on-screen control.
 
+Cook Mode also offers a persistent Compact view that reduces supporting copy and
+vertical spacing while retaining the camera, estimate, active instruction,
+stage controls, trust state, and 44px touch targets. Automatic stage changes
+animate the selected stage and explain the thermal reason. A shared notification
+system confirms important actions, warnings, saved sessions, and recoverable
+errors, with Undo attached to stage-change notifications.
+
 Cooking runs start from the primary **Start CookAlong** action and record in the
 background. Water and pan stages advance automatically from calibrated thermal
 signals; cooks can still correct a stage when Developer Mode is enabled. Finish

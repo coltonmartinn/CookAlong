@@ -128,6 +128,7 @@
       <div class="session-overview">
         <div class="session-status"><i></i><span id="sessionStatusText">Getting ready</span></div>
         <output id="cookElapsed" aria-label="Cooking time">00:00</output>
+        <button id="compactViewToggle" type="button" aria-pressed="false">Compact view</button>
         <button id="pauseCook" type="button" disabled>Pause</button>
       </div>
     </section>
@@ -257,6 +258,10 @@
           <div id="cookStageButtons" class="cook-stage-buttons" role="group" aria-label="Current cooking stage"></div>
           <p>Tap to confirm or correct CookAlong.</p>
         </section>
+        <div id="stageExplanation" class="stage-explanation" hidden aria-live="polite">
+          <span class="stage-explanation-icon">✓</span>
+          <div><small>AUTOMATIC STAGE</small><b id="stageExplanationTitle">Simmer detected</b><p id="stageExplanationReason">Based on a stable temperature rise.</p></div>
+        </div>
 
         <section id="trustCard" class="trust-card learning" aria-live="polite">
           <i aria-hidden="true"></i>
@@ -460,6 +465,7 @@
     <div class="completion-stats"><div><small>TIME</small><b id="completionTime">00:00</b></div><div><small>FINAL STAGE</small><b id="completionStage">Done</b></div><div><small>SAVED PAIRS</small><b id="completionFrames">0</b></div></div>
     <div class="completion-actions"><button id="completionHome" type="button">Cook home</button><button id="completionActivity" class="primary" type="button">View activity</button></div>
   </dialog>
+  <div id="toastRegion" class="toast-region" aria-live="polite" aria-label="Notifications"></div>
   <script src="app.js?v=53"></script>
 </body>
 </html>

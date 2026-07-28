@@ -82,6 +82,14 @@ class CookExperienceTests(unittest.TestCase):
         self.assertIn("prefers-reduced-motion:reduce", self.styles)
         self.assertIn("button.classList.add('button-confirmed')", self.script)
 
+    def test_notifications_compact_view_and_stage_explanations_are_present(self) -> None:
+        for control in ("toastRegion", "compactViewToggle", "stageExplanation"):
+            self.assertIn(control, self.parser.ids)
+        self.assertIn("function showToast", self.script)
+        self.assertIn("compact-cook", self.styles)
+        self.assertIn("showAutomaticStage", self.script)
+        self.assertIn("@keyframes stage-detected", self.styles)
+
     def test_primary_mobile_targets_remain_touch_sized(self) -> None:
         mobile_rule = re.search(r"@media\(max-width:800px\)\{(.+)\}\s*@media", self.styles)
         self.assertIsNotNone(mobile_rule)

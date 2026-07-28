@@ -170,13 +170,16 @@ const undoStage = document.querySelector('#undoStage');
 const spokenCuesSetting = document.querySelector('#spokenCuesSetting');
 const soundCuesSetting = document.querySelector('#soundCuesSetting');
 const vibrationCuesSetting = document.querySelector('#vibrationCuesSetting');
+const compactViewToggle = document.querySelector('#compactViewToggle');
+const stageExplanation = document.querySelector('#stageExplanation');
+const toastRegion = document.querySelector('#toastRegion');
 const onboardingDialog = document.querySelector('#onboardingDialog');
 const onboardingBack = document.querySelector('#onboardingBack');
 const onboardingNext = document.querySelector('#onboardingNext');
 const runOnboardingCheck = document.querySelector('#runOnboardingCheck');
 const finishDialog = document.querySelector('#finishDialog');
 const completionDialog = document.querySelector('#completionDialog');
-const DEFAULT_PREFERENCES = { temperatureUnit: 'celsius', defaultView: 'camera', overlayOpacity: 50, predictionWindow: 30, developerMode: false, spokenCues: false, soundCues: true, vibrationCues: true, showDiagnostics: true, showHottestPixel: true, showMedianRoi: false, inspectThermalPixel: true };
+const DEFAULT_PREFERENCES = { temperatureUnit: 'celsius', defaultView: 'camera', overlayOpacity: 50, predictionWindow: 30, developerMode: false, compactCook: false, spokenCues: false, soundCues: true, vibrationCues: true, showDiagnostics: true, showHottestPixel: true, showMedianRoi: false, inspectThermalPixel: true };
 let preferences = { ...DEFAULT_PREFERENCES };
 try { preferences = { ...preferences, ...JSON.parse(localStorage.getItem('cookalong-preferences') || '{}') }; } catch (_) { /* Ignore damaged local preferences. */ }
 const HOTTEST_PIXEL_DEFAULT_VERSION = 'cookalong-hottest-pixel-default-v1';
@@ -235,6 +238,7 @@ let undoStageTimer = null;
 let onboardingStep = 0;
 let pendingTrustAction = null;
 let autoStageSuppressedUntil = 0;
+let stageExplanationTimer = null;
 const USE_SHARED_PI_CAMERA = true;
 const RELAY_MAX_WIDTH = 640;
 const REQUEST_TIMEOUT_MS = 4000;
@@ -574,7 +578,7 @@ function updatePastaPrediction(selected, slope, target, eta, waterState, progres
     const elapsed = Math.max(0, (Date.now() - pastaStartedAt) / 1000);
     if (!pastaBoilRecoveredAt && elapsed >= 15 && temperature >= target) {
       pastaBoilRecoveredAt = Date.now();
-      document.querySelector('[data-label="boiling-with-pasta"]').click();
+      selectRunLabel('boiling-with-pasta', { source: 'automatic', reason: 'The pot returned to the learned boil range after pasta was added.' });
     }
     pastaPredictionEta.textContent = formatDuration(elapsed);
     pastaTimerToggle.textContent = 'Reset pasta timer';
@@ -650,7 +654,10 @@ function updatePrediction(data) {
   updatePastaPrediction(selected, slope, target, eta, state, progress);
   if (runStartedAt && !cookingPaused && Date.now() >= autoStageSuppressedUntil && predictionMode === 'water') {
     const detectedLabel = selected.temperature >= target ? 'rolling-boil' : selected.temperature >= target - 7 ? 'simmer' : 'still-water';
-    if (detectedLabel !== label) selectRunLabel(detectedLabel);
+    const reason = detectedLabel === 'rolling-boil' ? 'The pot temperature entered the learned boil range.'
+      : detectedLabel === 'simmer' ? 'The pot temperature moved within 7°C of the learned boil range.'
+        : 'The pot temperature is below the simmer range.';
+    if (detectedLabel !== label) selectRunLabel(detectedLabel, { source: 'automatic', reason });
     if (selected.temperature >= target) announceCookCue('water-ready', 'The water has reached the boil range.');
   }
   if (runStartedAt && !cookingPaused && Date.now() >= autoStageSuppressedUntil && predictionMode === 'pan') {
@@ -658,7 +665,11 @@ function updatePrediction(data) {
     const detectedLabel = selected.temperature > panRange.high ? 'pan-too-hot'
       : selected.temperature >= panRange.low ? 'pan-ready'
         : selected.temperature >= panRange.low - 35 ? 'pan-heating' : 'pan-cold';
-    if (detectedLabel !== label) selectRunLabel(detectedLabel);
+    const reason = detectedLabel === 'pan-too-hot' ? 'The measured pan region rose above the selected range.'
+      : detectedLabel === 'pan-ready' ? 'The measured pan region entered the selected cooking range.'
+        : detectedLabel === 'pan-heating' ? 'A sustained temperature rise is visible in the pan region.'
+          : 'The pan region remains below the active heating range.';
+    if (detectedLabel !== label) selectRunLabel(detectedLabel, { source: 'automatic', reason });
     if (selected.temperature >= panRange.low && selected.temperature <= panRange.high) announceCookCue('pan-ready', 'The pan is ready.');
   }
   if (runStartedAt && !cookingPaused && Date.now() >= autoStageSuppressedUntil && predictionMode === 'eggs' && !eggStartedAt && selected.temperature >= 115.6 && selected.temperature <= 135) {
@@ -1274,6 +1285,31 @@ function message(text, error = false) {
   status.style.color = error ? '#a13d34' : '';
 }
 
+function showToast(title, detail = '', type = 'info', actionLabel = '', onAction = null, duration = 3600) {
+  const toast = document.createElement('article');
+  toast.className = `toast ${type}`;
+  toast.innerHTML = '<i aria-hidden="true"></i><div><b></b><small></small></div>';
+  toast.querySelector('b').textContent = title;
+  toast.querySelector('small').textContent = detail;
+  toast.querySelector('small').hidden = !detail;
+  let timer = null;
+  const remove = () => {
+    clearTimeout(timer);
+    toast.classList.add('removing');
+    setTimeout(() => toast.remove(), 190);
+  };
+  if (actionLabel) {
+    const action = document.createElement('button');
+    action.type = 'button'; action.textContent = actionLabel;
+    action.addEventListener('click', async () => { remove(); await onAction?.(); });
+    toast.append(action);
+  }
+  toastRegion.append(toast);
+  while (toastRegion.children.length > 3) toastRegion.firstElementChild.remove();
+  timer = setTimeout(remove, duration);
+  return remove;
+}
+
 function formatDuration(totalSeconds) {
   const seconds = Math.max(0, Math.floor(Number(totalSeconds) || 0));
   const minutes = Math.floor(seconds / 60);
@@ -1327,6 +1363,9 @@ function applyPreferences() {
   inspectThermalPixelSetting.checked = preferences.inspectThermalPixel;
   debugPanel.hidden = !preferences.showDiagnostics;
   document.body.classList.toggle('developer-mode', preferences.developerMode);
+  document.body.classList.toggle('compact-cook', preferences.compactCook);
+  compactViewToggle.setAttribute('aria-pressed', String(preferences.compactCook));
+  compactViewToggle.textContent = preferences.compactCook ? 'Comfort view' : 'Compact view';
   voiceControl.hidden = !(window.SpeechRecognition || window.webkitSpeechRecognition);
   document.querySelectorAll('[data-temperature-unit]').forEach(button => button.classList.toggle('active', button.dataset.temperatureUnit === preferences.temperatureUnit));
   labelCookingScale();
@@ -1403,6 +1442,7 @@ async function refreshRemoteFrame() {
       remoteRelayConnected = true;
       message('Connected to the Raspberry Pi C920 camera.');
       updateDebug('Shared C920 ready');
+      showToast('Kitchen camera connected', 'The live cooktop view is ready.', 'success');
     } else updateDebug();
     updateTrustState();
   } catch (error) {
@@ -1515,6 +1555,7 @@ async function startRun() {
   updateRunClock(); updateDebug('Starting recorder');
   runTimer = setInterval(recordRunFrame, 1000);
   recordRunFrame();
+  showToast('Cooking session started', 'Guidance and synchronized recording are active.', 'success');
 }
 
 async function stopRun() {
@@ -1530,6 +1571,7 @@ async function stopRun() {
   runStatus.textContent = `Saved ${result.run_id} · ${result.frame_count} paired frames`;
   updateDebug('Saved successfully');
   message(`Cooking run saved: ${result.run_id}`);
+  showToast('Cooking session saved', `${result.frame_count} synchronized pairs recorded.`, 'success');
   return result;
 }
 
@@ -1587,7 +1629,7 @@ function applyRunLabel(nextLabel) {
   updateDebug();
 }
 
-async function selectRunLabel(nextLabel) {
+async function selectRunLabel(nextLabel, options = {}) {
   const previous = label;
   if (!nextLabel || nextLabel === previous) return;
   stageHistory.push(previous);
@@ -1598,16 +1640,18 @@ async function selectRunLabel(nextLabel) {
   if (activeCustomRecipe && activeCustomRecipe.stages.some(stage => recipeStageLabel(activeCustomRecipe, stage) === nextLabel)) {
     customStageStartedAt = Date.now(); updateCustomRecipeState();
   }
-  if (!runStartedAt) return;
+  if (!runStartedAt) { presentStageChange(nextLabel, options); return; }
   try {
     const response = await fetchWithTimeout('/api/runs/label', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label }),
     });
     if (!response.ok) throw new Error(`label update failed (${response.status})`);
+    presentStageChange(nextLabel, options);
   } catch (error) {
     stageHistory.pop();
     applyRunLabel(previous);
     message(error.message, true);
+    showToast('Stage was not saved', 'CookAlong restored the previous stage. Check the local connection and try again.', 'error');
   }
 }
 
@@ -1883,6 +1927,29 @@ function renderCookStages() {
   }));
 }
 
+function stageNameForLabel(stageLabel) {
+  return stagesForCurrentCook().find(([candidate]) => candidate === stageLabel)?.[1] || stageLabel.replaceAll('-', ' ');
+}
+
+function showAutomaticStage(stageLabel, reason) {
+  const stageName = stageNameForLabel(stageLabel);
+  document.querySelector('#stageExplanationTitle').textContent = `${stageName} detected`;
+  document.querySelector('#stageExplanationReason').textContent = reason || 'Based on the current cooking signal.';
+  stageExplanation.hidden = false;
+  stageExplanation.style.animation = 'none';
+  void stageExplanation.offsetWidth;
+  stageExplanation.style.animation = '';
+  requestAnimationFrame(() => [...cookStageButtons.children].find(button => button.dataset.cookStage === stageLabel)?.classList.add('auto-detected'));
+  clearTimeout(stageExplanationTimer);
+  stageExplanationTimer = setTimeout(() => { stageExplanation.hidden = true; }, 5000);
+  showToast(`${stageName} detected`, reason, 'success', 'Undo', undoLastStage, 5000);
+}
+
+function presentStageChange(stageLabel, options = {}) {
+  if (options.source === 'automatic') showAutomaticStage(stageLabel, options.reason);
+  else showToast(`Stage marked: ${stageNameForLabel(stageLabel)}`, 'CookAlong updated the active cooking stage.', 'success', 'Undo', undoLastStage);
+}
+
 function markCookStage(nextLabel) {
   autoStageSuppressedUntil = Date.now() + 15000;
   if (nextLabel === 'egg-added' && !eggStartedAt) eggStartedAt = Date.now();
@@ -1890,7 +1957,7 @@ function markCookStage(nextLabel) {
     pastaStartedAt = Date.now();
     pastaBoilRecoveredAt = null;
   }
-  selectRunLabel(nextLabel);
+  selectRunLabel(nextLabel, { source: 'manual' });
   if (latestThermalData?.frame) updatePrediction(latestThermalData);
   navigator.vibrate?.(45);
 }
@@ -2005,7 +2072,10 @@ function toggleVoiceControl() {
     voiceControl.classList.remove('listening');
   });
   voiceRecognition.addEventListener('error', event => {
-    if (event.error !== 'aborted') message('Voice listening stopped. You can continue with the on-screen controls.', true);
+    if (event.error !== 'aborted') {
+      message('Voice listening stopped. You can continue with the on-screen controls.', true);
+      showToast('Voice listening stopped', 'The on-screen controls are still available.', 'warning');
+    }
   });
   voiceRecognition.start();
   voiceControl.textContent = 'Listening…';
@@ -2079,6 +2149,8 @@ async function undoLastStage() {
   applyRunLabel(previous);
   autoStageSuppressedUntil = Date.now() + 15000;
   undoStage.hidden = true;
+  stageExplanation.hidden = true;
+  showToast(`Restored: ${stageNameForLabel(previous)}`, 'Automatic stage changes are paused briefly.', 'info');
   if (!runStartedAt) return;
   try {
     await fetchWithTimeout('/api/runs/label', {
@@ -2113,6 +2185,7 @@ async function beginCookAlong() {
   } catch (error) {
     setSessionState('problem', 'Needs attention');
     message(error.message, true);
+    showToast('CookAlong needs attention', error.message, 'error');
     cookPrimaryAction.textContent = 'Try again';
   } finally {
     cookPrimaryAction.disabled = false;
@@ -2250,6 +2323,13 @@ guidanceNext.addEventListener('click', () => moveGuidance(1));
 guidanceRepeat.addEventListener('click', speakCurrentGuidance);
 voiceControl.addEventListener('click', toggleVoiceControl);
 pauseCook.addEventListener('click', toggleCookingPause);
+compactViewToggle.addEventListener('click', () => {
+  preferences.compactCook = !preferences.compactCook;
+  savePreferences(preferences.compactCook ? 'Compact Cook Mode enabled.' : 'Comfort Cook Mode enabled.');
+  showToast(preferences.compactCook ? 'Compact view enabled' : 'Comfort view enabled',
+    preferences.compactCook ? 'Secondary details are condensed to keep more cooking controls onscreen.' : 'Roomier spacing and supporting detail are restored.',
+    'success');
+});
 trustAction.addEventListener('click', () => pendingTrustAction?.());
 undoStage.addEventListener('click', undoLastStage);
 cookStageButtons.addEventListener('click', event => {
