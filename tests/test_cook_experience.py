@@ -63,6 +63,19 @@ class CookExperienceTests(unittest.TestCase):
         self.assertIn("developerModeSetting", self.parser.ids)
         self.assertIn(".cook-mode:not(.developer-mode) .developer-tools", self.styles)
 
+    def test_first_run_and_session_safeguards_are_present(self) -> None:
+        for control in ("onboardingDialog", "finishDialog", "completionDialog", "pauseCook", "undoStage"):
+            self.assertIn(control, self.parser.ids)
+        self.assertIn("cookalong-onboarding-v1", self.script)
+        self.assertIn("toggleCookingPause", self.script)
+        self.assertIn("undoLastStage", self.script)
+
+    def test_trust_and_optional_cues_are_user_visible(self) -> None:
+        for control in ("trustCard", "trustAction", "spokenCuesSetting", "soundCuesSetting", "vibrationCuesSetting"):
+            self.assertIn(control, self.parser.ids)
+        self.assertIn("updateTrustState", self.script)
+        self.assertIn("preferences.spokenCues", self.script)
+
     def test_primary_mobile_targets_remain_touch_sized(self) -> None:
         mobile_rule = re.search(r"@media\(max-width:800px\)\{(.+)\}\s*@media", self.styles)
         self.assertIsNotNone(mobile_rule)

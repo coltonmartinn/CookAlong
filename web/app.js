@@ -157,7 +157,26 @@ const cookActionSummary = document.querySelector('#cookActionSummary');
 const cookPrimaryAction = document.querySelector('#cookPrimaryAction');
 const finishCook = document.querySelector('#finishCook');
 const exitCook = document.querySelector('#exitCook');
-const DEFAULT_PREFERENCES = { temperatureUnit: 'celsius', defaultView: 'camera', overlayOpacity: 50, predictionWindow: 30, developerMode: false, showDiagnostics: true, showHottestPixel: true, showMedianRoi: false, inspectThermalPixel: true };
+const pauseCook = document.querySelector('#pauseCook');
+const cookElapsed = document.querySelector('#cookElapsed');
+const nextStepPreview = document.querySelector('#nextStepPreview');
+const trustCard = document.querySelector('#trustCard');
+const trustLabel = document.querySelector('#trustLabel');
+const trustTitle = document.querySelector('#trustTitle');
+const trustMessage = document.querySelector('#trustMessage');
+const trustFreshness = document.querySelector('#trustFreshness');
+const trustAction = document.querySelector('#trustAction');
+const undoStage = document.querySelector('#undoStage');
+const spokenCuesSetting = document.querySelector('#spokenCuesSetting');
+const soundCuesSetting = document.querySelector('#soundCuesSetting');
+const vibrationCuesSetting = document.querySelector('#vibrationCuesSetting');
+const onboardingDialog = document.querySelector('#onboardingDialog');
+const onboardingBack = document.querySelector('#onboardingBack');
+const onboardingNext = document.querySelector('#onboardingNext');
+const runOnboardingCheck = document.querySelector('#runOnboardingCheck');
+const finishDialog = document.querySelector('#finishDialog');
+const completionDialog = document.querySelector('#completionDialog');
+const DEFAULT_PREFERENCES = { temperatureUnit: 'celsius', defaultView: 'camera', overlayOpacity: 50, predictionWindow: 30, developerMode: false, spokenCues: false, soundCues: true, vibrationCues: true, showDiagnostics: true, showHottestPixel: true, showMedianRoi: false, inspectThermalPixel: true };
 let preferences = { ...DEFAULT_PREFERENCES };
 try { preferences = { ...preferences, ...JSON.parse(localStorage.getItem('cookalong-preferences') || '{}') }; } catch (_) { /* Ignore damaged local preferences. */ }
 const HOTTEST_PIXEL_DEFAULT_VERSION = 'cookalong-hottest-pixel-default-v1';
@@ -209,6 +228,13 @@ let wakeLock = null;
 let preflightReady = false;
 let announcedCues = new Set();
 let voiceRecognition = null;
+let cueAudioContext = null;
+let cookingPaused = false;
+let stageHistory = [];
+let undoStageTimer = null;
+let onboardingStep = 0;
+let pendingTrustAction = null;
+let autoStageSuppressedUntil = 0;
 const USE_SHARED_PI_CAMERA = true;
 const RELAY_MAX_WIDTH = 640;
 const REQUEST_TIMEOUT_MS = 4000;
@@ -622,12 +648,12 @@ function updatePrediction(data) {
   updatePanPrediction(selected, slope);
   updateEggPrediction(selected, slope);
   updatePastaPrediction(selected, slope, target, eta, state, progress);
-  if (runStartedAt && predictionMode === 'water') {
+  if (runStartedAt && !cookingPaused && Date.now() >= autoStageSuppressedUntil && predictionMode === 'water') {
     const detectedLabel = selected.temperature >= target ? 'rolling-boil' : selected.temperature >= target - 7 ? 'simmer' : 'still-water';
     if (detectedLabel !== label) selectRunLabel(detectedLabel);
     if (selected.temperature >= target) announceCookCue('water-ready', 'The water has reached the boil range.');
   }
-  if (runStartedAt && predictionMode === 'pan') {
+  if (runStartedAt && !cookingPaused && Date.now() >= autoStageSuppressedUntil && predictionMode === 'pan') {
     const panRange = PAN_TARGETS[panTarget];
     const detectedLabel = selected.temperature > panRange.high ? 'pan-too-hot'
       : selected.temperature >= panRange.low ? 'pan-ready'
@@ -635,10 +661,10 @@ function updatePrediction(data) {
     if (detectedLabel !== label) selectRunLabel(detectedLabel);
     if (selected.temperature >= panRange.low && selected.temperature <= panRange.high) announceCookCue('pan-ready', 'The pan is ready.');
   }
-  if (runStartedAt && predictionMode === 'eggs' && !eggStartedAt && selected.temperature >= 115.6 && selected.temperature <= 135) {
+  if (runStartedAt && !cookingPaused && Date.now() >= autoStageSuppressedUntil && predictionMode === 'eggs' && !eggStartedAt && selected.temperature >= 115.6 && selected.temperature <= 135) {
     announceCookCue('eggs-pan-ready', 'The pan is ready for the eggs.');
   }
-  if (runStartedAt && predictionMode === 'pasta' && pastaBoilRecoveredAt) {
+  if (runStartedAt && !cookingPaused && Date.now() >= autoStageSuppressedUntil && predictionMode === 'pasta' && pastaBoilRecoveredAt) {
     announceCookCue('pasta-boil-recovered', 'The water is boiling again. Continue cooking and stir periodically.');
   }
   drawMedianRoiOverlay();
@@ -912,12 +938,14 @@ async function updateThermal() {
     const age = data.last_frame_age_seconds ?? 0;
     message(data.healthy ? `Thermal live · frame ${age.toFixed(1)}s old` : `Thermal frame stale · ${age.toFixed(1)}s old`, !data.healthy);
     updateDebug();
+    updateTrustState();
   } catch (error) {
     thermalEmpty.hidden = !['thermal', 'split', 'overlay'].includes(activeView);
     thermalEmpty.querySelector('span').textContent = error.message;
     thermalScale.hidden = true;
     message(`Thermal unavailable: ${error.message}. Camera remains available.`, true);
     debugThermal.textContent = `Error · ${error.message}`;
+    setTrustState('check', 'CHECK THE SENSOR', 'Heat data is unavailable', 'Cook manually while CookAlong tries to reconnect.', 'Last reading is not reliable', 'Try again', () => updateThermal());
   } finally {
     thermalRequestInFlight = false;
   }
@@ -1253,7 +1281,9 @@ function formatDuration(totalSeconds) {
 }
 
 function updateRunClock() {
-  runClock.textContent = formatDuration(runStartedAt ? (Date.now() - runStartedAt) / 1000 : 0);
+  const elapsed = formatDuration(runStartedAt ? (Date.now() - runStartedAt) / 1000 : 0);
+  runClock.textContent = elapsed;
+  cookElapsed.textContent = elapsed;
 }
 
 function updateDebug(recorderMessage) {
@@ -1288,12 +1318,16 @@ function applyPreferences() {
   overlayOpacityValue.textContent = `${preferences.overlayOpacity}%`;
   predictionWindowSetting.value = String(preferences.predictionWindow);
   developerModeSetting.checked = preferences.developerMode;
+  spokenCuesSetting.checked = preferences.spokenCues;
+  soundCuesSetting.checked = preferences.soundCues;
+  vibrationCuesSetting.checked = preferences.vibrationCues;
   showDiagnosticsSetting.checked = preferences.showDiagnostics;
   showHottestPixelSetting.checked = preferences.showHottestPixel;
   showMedianRoiSetting.checked = preferences.showMedianRoi;
   inspectThermalPixelSetting.checked = preferences.inspectThermalPixel;
   debugPanel.hidden = !preferences.showDiagnostics;
   document.body.classList.toggle('developer-mode', preferences.developerMode);
+  voiceControl.hidden = !(window.SpeechRecognition || window.webkitSpeechRecognition);
   document.querySelectorAll('[data-temperature-unit]').forEach(button => button.classList.toggle('active', button.dataset.temperatureUnit === preferences.temperatureUnit));
   labelCookingScale();
   updatePanTargetLabels();
@@ -1370,6 +1404,7 @@ async function refreshRemoteFrame() {
       message('Connected to the Raspberry Pi C920 camera.');
       updateDebug('Shared C920 ready');
     } else updateDebug();
+    updateTrustState();
   } catch (error) {
     if (nextUrl) URL.revokeObjectURL(nextUrl);
     remoteRelayConnected = false;
@@ -1381,6 +1416,7 @@ async function refreshRemoteFrame() {
     if (!runStartedAt) runToggle.disabled = true;
     message(error.message, true);
     updateDebug('Waiting for Pi camera relay');
+    updateTrustState();
   } finally { relayRefreshInFlight = false; }
 }
 
@@ -1444,7 +1480,7 @@ function canvasJpeg() {
 
 async function recordRunFrame() {
   updateRunClock();
-  if (!runStartedAt || runFrameInFlight || !cameraReady()) return;
+  if (!runStartedAt || cookingPaused || runFrameInFlight || !cameraReady()) return;
   runFrameInFlight = true;
   try {
     const blob = await canvasJpeg();
@@ -1471,6 +1507,7 @@ async function startRun() {
   const response = await fetchWithTimeout('/api/runs/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label }) });
   if (!response.ok) throw new Error(`Could not start run (${response.status})`);
   runStartedAt = Date.now(); runFrameCount = 0;
+  cookingPaused = false; pauseCook.disabled = false; pauseCook.textContent = 'Pause'; pauseCook.classList.remove('active');
   cookPrimaryAction.textContent = 'Next step →';
   setSessionState('ready', 'Cooking guidance active');
   runToggle.classList.add('active'); runToggle.querySelector('span').textContent = 'Stop cooking run';
@@ -1486,12 +1523,14 @@ async function stopRun() {
   if (!response.ok) throw new Error(`Could not stop run (${response.status})`);
   const result = await response.json();
   runStartedAt = null;
+  cookingPaused = false; pauseCook.disabled = true; pauseCook.textContent = 'Pause'; pauseCook.classList.remove('active');
   cookPrimaryAction.textContent = 'Start CookAlong';
   runClock.textContent = formatDuration(result.duration_seconds);
   runToggle.classList.remove('active'); runToggle.querySelector('span').textContent = 'Start cooking run';
   runStatus.textContent = `Saved ${result.run_id} · ${result.frame_count} paired frames`;
   updateDebug('Saved successfully');
   message(`Cooking run saved: ${result.run_id}`);
+  return result;
 }
 
 async function restoreActiveRun() {
@@ -1501,6 +1540,7 @@ async function restoreActiveRun() {
     const result = await response.json();
     if (!result.active || runStartedAt) return;
     runStartedAt = Date.now() - Number(result.duration_seconds || 0) * 1000;
+    pauseCook.disabled = false;
     cookPrimaryAction.textContent = 'Next step →';
     setSessionState('ready', 'Cooking guidance active');
     runFrameCount = Number(result.frame_count || 0);
@@ -1549,6 +1589,11 @@ function applyRunLabel(nextLabel) {
 
 async function selectRunLabel(nextLabel) {
   const previous = label;
+  if (!nextLabel || nextLabel === previous) return;
+  stageHistory.push(previous);
+  clearTimeout(undoStageTimer);
+  undoStage.hidden = false;
+  undoStageTimer = setTimeout(() => { undoStage.hidden = true; }, 8000);
   applyRunLabel(nextLabel);
   if (activeCustomRecipe && activeCustomRecipe.stages.some(stage => recipeStageLabel(activeCustomRecipe, stage) === nextLabel)) {
     customStageStartedAt = Date.now(); updateCustomRecipeState();
@@ -1560,6 +1605,7 @@ async function selectRunLabel(nextLabel) {
     });
     if (!response.ok) throw new Error(`label update failed (${response.status})`);
   } catch (error) {
+    stageHistory.pop();
     applyRunLabel(previous);
     message(error.message, true);
   }
@@ -1735,6 +1781,35 @@ const COOK_TITLES = {
   pasta: 'Cooking pasta',
 };
 
+function renderOnboardingStep() {
+  onboardingDialog.querySelectorAll('[data-onboarding-step]').forEach((section, index) => section.classList.toggle('active', index === onboardingStep));
+  onboardingDialog.querySelectorAll('.onboarding-progress i').forEach((dot, index) => dot.classList.toggle('active', index <= onboardingStep));
+  onboardingBack.hidden = onboardingStep === 0;
+  onboardingNext.textContent = ['Show me how →', 'Check this kitchen →', 'Continue →', 'Start with pan preheat →'][onboardingStep];
+}
+
+function renderOnboardingCheck(cameraState, thermalState, alignmentState) {
+  const rows = [
+    [document.querySelector('#onboardingCamera'), Boolean(cameraState.healthy), 'Camera view is current', 'Camera needs attention'],
+    [document.querySelector('#onboardingThermal'), Boolean(thermalState.healthy), 'Temperature data is current', 'Heat sensor needs attention'],
+    [document.querySelector('#onboardingAlignment'), Boolean(alignmentState.calibrated), 'Saved alignment is available', 'Alignment has not been completed'],
+  ];
+  rows.forEach(([row, ready, success, problem]) => {
+    row.className = ready ? 'ready' : 'problem';
+    row.querySelector('small').textContent = ready ? success : problem;
+  });
+  const problems = rows.filter(([, ready]) => !ready).length;
+  document.querySelector('#onboardingCheckSummary').textContent = problems
+    ? `${problems} ${problems === 1 ? 'item needs' : 'items need'} attention. You can finish the introduction and open Camera setup when convenient.`
+    : 'Everything connected to this kitchen looks ready.';
+}
+
+function finishOnboarding(startPan = false) {
+  localStorage.setItem('cookalong-onboarding-v1', 'complete');
+  onboardingDialog.close();
+  if (startPan) document.querySelector('[data-start-cook="pan"]').click();
+}
+
 function setPreflightRow(element, state, detail) {
   element.classList.remove('checking', 'ready', 'problem');
   element.classList.add(state);
@@ -1765,6 +1840,7 @@ async function runPreflight() {
       alignmentState.calibrated ? 'Saved alignment is ready to use.' : 'Set up the camera alignment before trusting heat placement.');
     const issueCount = [!cameraState.healthy, !thermalState.healthy, !alignmentState.calibrated].filter(Boolean).length;
     preflightReady = issueCount === 0;
+    renderOnboardingCheck(cameraState, thermalState, alignmentState);
     preflightSummary.textContent = preflightReady
       ? 'Everything looks good. Choose a cooking flow when you are ready.'
       : `${issueCount} ${issueCount === 1 ? 'item needs' : 'items need'} attention. You can still open a flow for recovery guidance.`;
@@ -1772,6 +1848,7 @@ async function runPreflight() {
     preflightReady = false;
     [preflightCamera, preflightThermal, preflightAlignment].forEach(element => setPreflightRow(element, 'problem', 'CookAlong could not complete this check.'));
     preflightSummary.textContent = 'CookAlong could not reach the kitchen sensors. Check that the local service is running, then try again.';
+    renderOnboardingCheck({}, {}, {});
   } finally {
     refreshPreflight.disabled = false;
   }
@@ -1807,6 +1884,7 @@ function renderCookStages() {
 }
 
 function markCookStage(nextLabel) {
+  autoStageSuppressedUntil = Date.now() + 15000;
   if (nextLabel === 'egg-added' && !eggStartedAt) eggStartedAt = Date.now();
   if (nextLabel === 'pasta-added' && !pastaStartedAt) {
     pastaStartedAt = Date.now();
@@ -1824,12 +1902,15 @@ function renderGuidance() {
   guidanceIndex = Math.max(0, Math.min(guidanceIndex, Math.max(0, items.length - 1)));
   items.forEach((item, index) => item.classList.toggle('active-guidance', index === guidanceIndex));
   const current = items[guidanceIndex];
+  const next = items[guidanceIndex + 1];
   const title = current?.querySelector('b')?.textContent || section.querySelector('h2')?.textContent || 'Follow the current step';
   cookStepCounter.textContent = items.length ? `STEP ${guidanceIndex + 1} OF ${items.length}` : 'COOK MODE';
   cookActionSummary.textContent = title;
   guidancePrevious.disabled = guidanceIndex === 0;
   guidanceNext.disabled = !items.length || guidanceIndex === items.length - 1;
   guidanceNext.textContent = guidanceIndex === items.length - 1 ? 'Last step' : 'Next step →';
+  nextStepPreview.hidden = !next;
+  if (next) nextStepPreview.querySelector('span').textContent = next.querySelector('b')?.textContent || 'Continue cooking';
 }
 
 function syncGuidanceToLabel(nextLabel) {
@@ -1868,10 +1949,11 @@ function speakCurrentGuidance() {
 function announceCookCue(key, text) {
   if (!runStartedAt || announcedCues.has(key)) return;
   announcedCues.add(key);
-  navigator.vibrate?.([100, 50, 100]);
-  try {
+  if (preferences.vibrationCues) navigator.vibrate?.([100, 50, 100]);
+  if (preferences.soundCues) try {
     const AudioContext = window.AudioContext || window.webkitAudioContext;
-    const context = new AudioContext();
+    const context = cueAudioContext || new AudioContext();
+    cueAudioContext = context;
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     oscillator.frequency.value = 740;
@@ -1881,9 +1963,17 @@ function announceCookCue(key, text) {
     oscillator.connect(gain).connect(context.destination);
     oscillator.start();
     oscillator.stop(context.currentTime + .34);
-    oscillator.addEventListener('ended', () => context.close());
   } catch (_) { /* Haptic and visible cues remain available. */ }
-  if (window.speechSynthesis) window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+  if (preferences.spokenCues && window.speechSynthesis) window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+}
+
+function primeCueAudio() {
+  if (!preferences.soundCues) return;
+  try {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    cueAudioContext ||= new AudioContext();
+    cueAudioContext.resume();
+  } catch (_) { /* Visible cues remain available if audio is unavailable. */ }
 }
 
 function toggleVoiceControl() {
@@ -1943,6 +2033,60 @@ function setSessionState(state, text) {
   sessionStatusText.textContent = text;
 }
 
+function setTrustState(state, labelText, titleText, messageText, freshnessText, actionText = '', action = null) {
+  trustCard.className = `trust-card ${state}`;
+  trustLabel.textContent = labelText;
+  trustTitle.textContent = titleText;
+  trustMessage.textContent = messageText;
+  trustFreshness.textContent = freshnessText;
+  trustAction.hidden = !actionText;
+  trustAction.textContent = actionText;
+  pendingTrustAction = action;
+}
+
+function updateTrustState() {
+  if (cookingPaused) {
+    setTrustState('learning', 'PAUSED', 'Guidance and recording are paused', 'Resume when you are ready to continue this cooking session.', `Paused at ${cookElapsed.textContent}`);
+    return;
+  }
+  if (!cameraReady()) {
+    setTrustState('check', 'CHECK THE VIEW', 'Kitchen camera is unavailable', 'Check the camera cable and make sure the lens is clear.', 'Temperature guidance is paused', 'Reconnect', () => enable());
+    return;
+  }
+  if (!latestThermalData?.healthy) {
+    setTrustState('check', 'CHECK THE SENSOR', 'Heat data is not current', 'Cook manually while CookAlong reconnects to the heat sensor.', 'No reliable temperature reading', 'Try again', () => updateThermal());
+    return;
+  }
+  if (!thermalCalibration?.points) {
+    setTrustState('check', 'SETUP NEEDED', 'Heat placement is not aligned', 'Temperature data is available, but CookAlong cannot reliably place it on the cooktop.', 'Continue manually or open camera setup', 'Camera setup', () => {
+      location.hash = 'calibration'; showPage('studioPage');
+    });
+    return;
+  }
+  const age = Number(latestThermalData.last_frame_age_seconds);
+  const fresh = Number.isFinite(age) ? `Updated ${age < .1 ? 'just now' : `${age.toFixed(1)}s ago`}` : 'Live sensor connected';
+  const sampleSpan = predictionSamples.length > 1 ? predictionSamples.at(-1).time - predictionSamples[0].time : 0;
+  if (runStartedAt && sampleSpan < 10) {
+    setTrustState('learning', 'STILL LEARNING', 'Building a stable heating trend', 'Keep the cookware and burner setting steady while CookAlong gathers a clearer signal.', fresh);
+  } else {
+    setTrustState('ready', 'SIGNAL READY', 'Kitchen view and heat data look good', 'CookAlong is using the saved alignment and current sensor readings.', fresh);
+  }
+}
+
+async function undoLastStage() {
+  const previous = stageHistory.pop();
+  if (!previous) return;
+  applyRunLabel(previous);
+  autoStageSuppressedUntil = Date.now() + 15000;
+  undoStage.hidden = true;
+  if (!runStartedAt) return;
+  try {
+    await fetchWithTimeout('/api/runs/label', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label: previous }),
+    });
+  } catch (error) { message(`Stage changed on screen, but the recording could not be updated: ${error.message}`, true); }
+}
+
 async function waitForCameraReady() {
   if (cameraReady()) return true;
   await enable();
@@ -1955,9 +2099,11 @@ async function waitForCameraReady() {
 
 async function beginCookAlong() {
   cookPrimaryAction.disabled = true;
+  primeCueAudio();
   setSessionState('', 'Checking the kitchen view');
   try {
     if (!await waitForCameraReady()) throw new Error('I cannot see the cooktop yet. Check the camera cable and make sure nothing is covering the lens.');
+    predictionSamples = [];
     if (!runStartedAt) await startRun();
     announcedCues = new Set();
     await holdScreenAwake();
@@ -1976,18 +2122,40 @@ async function beginCookAlong() {
 async function finishCookingSession() {
   finishCook.disabled = true;
   try {
-    if (runStartedAt) await stopRun();
+    const elapsed = cookElapsed.textContent;
+    const finalStage = stagesForCurrentCook().find(([stageLabel]) => stageLabel === label)?.[1] || label.replaceAll('-', ' ');
+    const result = runStartedAt ? await stopRun() : null;
     stopVoiceControl();
     await releaseScreenWake();
     setSessionState('ready', 'Session saved');
-    navigator.vibrate?.([60, 40, 90]);
-    location.hash = 'history';
-    showPage('historyPage');
+    if (preferences.vibrationCues) navigator.vibrate?.([60, 40, 90]);
+    document.querySelector('#completionTime').textContent = elapsed;
+    document.querySelector('#completionStage').textContent = finalStage;
+    document.querySelector('#completionFrames').textContent = String(result?.frame_count ?? runFrameCount);
+    document.querySelector('#completionTitle').textContent = `${cookSessionTitle.textContent} saved.`;
+    if (finishDialog.open) finishDialog.close();
+    completionDialog.showModal();
   } catch (error) {
     setSessionState('problem', 'Could not finish');
     message(`Your cooking data is still safe on this device. ${error.message}`, true);
   } finally {
     finishCook.disabled = false;
+  }
+}
+
+function toggleCookingPause() {
+  if (!runStartedAt) return;
+  cookingPaused = !cookingPaused;
+  pauseCook.classList.toggle('active', cookingPaused);
+  pauseCook.textContent = cookingPaused ? 'Resume' : 'Pause';
+  cookPrimaryAction.disabled = cookingPaused;
+  setSessionState(cookingPaused ? '' : 'ready', cookingPaused ? 'Guidance paused' : 'Cooking guidance active');
+  if (cookingPaused) {
+    stopVoiceControl();
+    setTrustState('learning', 'PAUSED', 'Guidance and recording are paused', 'Resume when you are ready to continue this cooking session.', `Paused at ${cookElapsed.textContent}`);
+  } else {
+    updateTrustState();
+    recordRunFrame();
   }
 }
 
@@ -2013,7 +2181,7 @@ function showPage(pageId) {
     const target = pageId === 'recipesPage' ? recipeLibraryStatus : socialStatus;
     target.hidden = false; target.textContent = error.message;
   });
-  if (pageId === 'livePage') loadModelProgress();
+  if (pageId === 'livePage') { loadModelProgress(); updateTrustState(); }
   if (pageId !== 'historyPage') selectView(activeView);
 }
 
@@ -2052,6 +2220,10 @@ function setPredictionMode(mode) {
 }
 
 document.querySelectorAll('.page-tab').forEach(button => button.addEventListener('click', () => {
+  if (runStartedAt && currentPage === 'livePage' && button.dataset.page !== 'livePage') {
+    finishDialog.showModal();
+    return;
+  }
   const hashes = { homePage: 'cook', studioPage: 'calibration', livePage: 'live', recipesPage: 'recipes', socialPage: 'social', historyPage: 'history', settingsPage: 'settings' };
   location.hash = hashes[button.dataset.page];
   showPage(button.dataset.page);
@@ -2077,6 +2249,9 @@ guidancePrevious.addEventListener('click', () => moveGuidance(-1));
 guidanceNext.addEventListener('click', () => moveGuidance(1));
 guidanceRepeat.addEventListener('click', speakCurrentGuidance);
 voiceControl.addEventListener('click', toggleVoiceControl);
+pauseCook.addEventListener('click', toggleCookingPause);
+trustAction.addEventListener('click', () => pendingTrustAction?.());
+undoStage.addEventListener('click', undoLastStage);
 cookStageButtons.addEventListener('click', event => {
   const button = event.target.closest('[data-cook-stage]');
   if (button) markCookStage(button.dataset.cookStage);
@@ -2085,12 +2260,33 @@ cookPrimaryAction.addEventListener('click', () => {
   if (runStartedAt) moveGuidance(1);
   else beginCookAlong();
 });
-finishCook.addEventListener('click', finishCookingSession);
+finishCook.addEventListener('click', () => runStartedAt ? finishDialog.showModal() : finishCookingSession());
 exitCook.addEventListener('click', () => {
+  if (runStartedAt) { finishDialog.showModal(); return; }
   stopVoiceControl();
   if (!runStartedAt) releaseScreenWake();
   location.hash = 'cook';
   showPage('homePage');
+});
+document.querySelector('#cancelFinish').addEventListener('click', () => finishDialog.close());
+document.querySelector('#confirmFinish').addEventListener('click', finishCookingSession);
+document.querySelector('#completionHome').addEventListener('click', () => {
+  completionDialog.close(); location.hash = 'cook'; showPage('homePage');
+});
+document.querySelector('#completionActivity').addEventListener('click', () => {
+  completionDialog.close(); location.hash = 'history'; showPage('historyPage');
+});
+onboardingBack.addEventListener('click', () => { onboardingStep = Math.max(0, onboardingStep - 1); renderOnboardingStep(); });
+onboardingNext.addEventListener('click', () => {
+  if (onboardingStep === 3) { finishOnboarding(true); return; }
+  onboardingStep += 1;
+  renderOnboardingStep();
+  if (onboardingStep === 2) runPreflight();
+});
+document.querySelector('#closeOnboarding').addEventListener('click', () => finishOnboarding(false));
+runOnboardingCheck.addEventListener('click', runPreflight);
+document.querySelector('#restartOnboarding').addEventListener('click', () => {
+  onboardingStep = 0; renderOnboardingStep(); onboardingDialog.showModal();
 });
 document.querySelector('#refreshHistory').addEventListener('click', loadHistory);
 document.querySelector('#refreshRecipes').addEventListener('click', () => loadRecipes().catch(error => { recipeLibraryStatus.hidden = false; recipeLibraryStatus.textContent = error.message; }));
@@ -2154,6 +2350,9 @@ defaultViewSetting.addEventListener('change', () => { preferences.defaultView = 
 overlayOpacitySetting.addEventListener('input', () => { preferences.overlayOpacity = Number(overlayOpacitySetting.value); savePreferences('Overlay opacity saved.'); });
 predictionWindowSetting.addEventListener('change', () => { preferences.predictionWindow = Number(predictionWindowSetting.value); predictionSamples = []; savePreferences('Prediction trend window saved.'); });
 developerModeSetting.addEventListener('change', () => { preferences.developerMode = developerModeSetting.checked; savePreferences(preferences.developerMode ? 'Developer mode enabled.' : 'Developer mode hidden during cooking.'); });
+spokenCuesSetting.addEventListener('change', () => { preferences.spokenCues = spokenCuesSetting.checked; savePreferences(preferences.spokenCues ? 'Spoken readiness cues enabled.' : 'Spoken readiness cues disabled.'); });
+soundCuesSetting.addEventListener('change', () => { preferences.soundCues = soundCuesSetting.checked; savePreferences(preferences.soundCues ? 'Cue sounds enabled.' : 'Cue sounds disabled.'); });
+vibrationCuesSetting.addEventListener('change', () => { preferences.vibrationCues = vibrationCuesSetting.checked; savePreferences(preferences.vibrationCues ? 'Vibration cues enabled.' : 'Vibration cues disabled.'); });
 showDiagnosticsSetting.addEventListener('change', () => { preferences.showDiagnostics = showDiagnosticsSetting.checked; savePreferences('Diagnostics preference saved.'); });
 showHottestPixelSetting.addEventListener('change', () => { preferences.showHottestPixel = showHottestPixelSetting.checked; savePreferences('Hottest-pixel label preference saved.'); });
 showMedianRoiSetting.addEventListener('change', () => { preferences.showMedianRoi = showMedianRoiSetting.checked; savePreferences('Pan median-pixel overlay preference saved.'); });
@@ -2165,11 +2364,21 @@ inspectThermalPixelSetting.addEventListener('change', () => {
 document.querySelector('#resetSettings').addEventListener('click', () => {
   preferences = { ...DEFAULT_PREFERENCES }; predictionSamples = []; activeView = preferences.defaultView; savePreferences('Settings reset to defaults.'); selectView(activeView);
 });
-window.addEventListener('hashchange', () => showPage(pageFromHash()));
+window.addEventListener('hashchange', () => {
+  const target = pageFromHash();
+  if (runStartedAt && currentPage === 'livePage' && target !== 'livePage') {
+    history.replaceState(null, '', '#live');
+    if (!finishDialog.open) finishDialog.showModal();
+    return;
+  }
+  showPage(target);
+});
 window.addEventListener('resize', () => updateThermalMarkers());
 applyPreferences();
 initializeRecipeForm();
 showPage(pageFromHash());
+renderOnboardingStep();
+if (!localStorage.getItem('cookalong-onboarding-v1')) setTimeout(() => onboardingDialog.showModal(), 250);
 loadRecipes().then(() => setPredictionMode(predictionMode)).catch(error => {
   setPredictionMode('water'); recipeLibraryStatus.hidden = false; recipeLibraryStatus.textContent = error.message;
 });
@@ -2177,10 +2386,15 @@ customRecipeTimer = setInterval(updateCustomRecipeState, 1000);
 
 window.addEventListener('beforeunload', () => {
   stopVoiceControl();
+  cueAudioContext?.close();
   clearInterval(thermalTimer); clearInterval(runTimer); clearInterval(relayPublishTimer); clearInterval(relayRefreshTimer);
   clearInterval(customRecipeTimer);
   if (remoteFrameUrl) URL.revokeObjectURL(remoteFrameUrl);
   stream?.getTracks().forEach(track => track.stop());
+});
+onboardingDialog.addEventListener('cancel', event => { event.preventDefault(); finishOnboarding(false); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && runStartedAt && !cookingPaused) holdScreenAwake();
 });
 
 // An existing permission grant should produce a live view immediately. If permission has not

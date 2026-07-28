@@ -125,7 +125,11 @@
     <section class="cook-session-head">
       <button id="exitCook" type="button" aria-label="Return to Cook home">← Cook home</button>
       <div><p class="eyebrow">COOK MODE</p><h1 id="cookSessionTitle">Boiling water</h1></div>
-      <div class="session-status"><i></i><span id="sessionStatusText">Getting ready</span></div>
+      <div class="session-overview">
+        <div class="session-status"><i></i><span id="sessionStatusText">Getting ready</span></div>
+        <output id="cookElapsed" aria-label="Cooking time">00:00</output>
+        <button id="pauseCook" type="button" disabled>Pause</button>
+      </div>
     </section>
     <section class="studio live-studio">
       <div id="liveViewerMount" class="viewer-mount">
@@ -158,6 +162,7 @@
           <button id="voiceControl" type="button">Voice</button>
           <button id="guidanceNext" class="primary" type="button">Next step →</button>
         </div>
+        <div id="nextStepPreview" class="next-step-preview"><small>UP NEXT</small><span>Heat continuously</span></div>
         </div>
       </div>
       <aside class="controls live-controls">
@@ -252,6 +257,13 @@
           <div id="cookStageButtons" class="cook-stage-buttons" role="group" aria-label="Current cooking stage"></div>
           <p>Tap to confirm or correct CookAlong.</p>
         </section>
+
+        <section id="trustCard" class="trust-card learning" aria-live="polite">
+          <i aria-hidden="true"></i>
+          <div><small id="trustLabel">STILL LEARNING</small><b id="trustTitle">Building a stable signal</b><p id="trustMessage">CookAlong is watching the latest camera and temperature data.</p><span id="trustFreshness">Waiting for a current reading</span></div>
+          <button id="trustAction" type="button" hidden>Fix this</button>
+        </section>
+        <button id="undoStage" class="undo-stage" type="button" hidden>↶ Undo stage change</button>
 
         <details id="developerTools" class="developer-tools">
           <summary><span><b>Developer tools</b><small>Labels, training captures, recording, and diagnostics</small></span><i>⌄</i></summary>
@@ -367,6 +379,18 @@
         <span><b>Developer mode</b><small>Expose sensor views, ground-truth labels, training captures, manual recording, and diagnostics while cooking.</small></span>
         <input id="developerModeSetting" type="checkbox">
       </label>
+      <label class="settings-group settings-toggle" for="spokenCuesSetting">
+        <span><b>Speak readiness cues</b><small>Announce moments such as “the pan is ready.” Instructions are still spoken only when you press Listen.</small></span>
+        <input id="spokenCuesSetting" type="checkbox">
+      </label>
+      <label class="settings-group settings-toggle" for="soundCuesSetting">
+        <span><b>Play cue sounds</b><small>Use a short chime for ready states and important transitions.</small></span>
+        <input id="soundCuesSetting" type="checkbox">
+      </label>
+      <label class="settings-group settings-toggle" for="vibrationCuesSetting">
+        <span><b>Vibrate for cues</b><small>Use device vibration when supported. Every cue also remains visible.</small></span>
+        <input id="vibrationCuesSetting" type="checkbox">
+      </label>
       <label class="settings-group settings-toggle" for="showDiagnosticsSetting">
         <span><b>Show live diagnostics</b><small>Display camera, thermal, frame-age, and recorder details.</small></span>
         <input id="showDiagnosticsSetting" type="checkbox">
@@ -383,9 +407,59 @@
         <span><b>Enable thermal pixel inspector</b><small>Click the heatmap or overlay to pin and monitor a specific pixel.</small></span>
         <input id="inspectThermalPixelSetting" type="checkbox">
       </label>
-      <div class="settings-footer"><p id="settingsStatus">Preferences are stored only in this browser.</p><button id="resetSettings" type="button">Reset defaults</button></div>
+      <div class="settings-footer"><p id="settingsStatus">Preferences are stored only in this browser.</p><div><button id="restartOnboarding" type="button">Replay introduction</button><button id="resetSettings" type="button">Reset defaults</button></div></div>
     </section>
   </main>
+
+  <dialog id="onboardingDialog" class="product-dialog onboarding-dialog">
+    <div class="dialog-brand"><span class="mark">C</span><span>CookAlong</span><button id="closeOnboarding" type="button" aria-label="Close introduction">×</button></div>
+    <div class="onboarding-progress" aria-label="Introduction progress"><i class="active"></i><i></i><i></i><i></i></div>
+    <section class="onboarding-step active" data-onboarding-step="0">
+      <p class="eyebrow">WELCOME TO COOKALONG</p>
+      <h1>A calmer way to<br><em>cook with confidence.</em></h1>
+      <p>CookAlong watches heat, timing, and visible changes while keeping the next useful action in view.</p>
+      <div class="onboarding-visual"><span>CAMERA</span><i></i><span>HEAT</span><i></i><strong>ONE CLEAR CUE</strong></div>
+    </section>
+    <section class="onboarding-step" data-onboarding-step="1">
+      <p class="eyebrow">HOW IT HELPS</p>
+      <h1>You cook.<br><em>CookAlong keeps watch.</em></h1>
+      <div class="onboarding-feature-grid">
+        <article><span>01</span><b>Choose a flow</b><p>Start with pan preheat, water, eggs, pasta, or one of your recipes.</p></article>
+        <article><span>02</span><b>Follow one step</b><p>The current instruction, estimate, and cooking stage stay together.</p></article>
+        <article><span>03</span><b>Stay in control</b><p>Confirm a stage, undo a change, or continue manually whenever needed.</p></article>
+      </div>
+    </section>
+    <section class="onboarding-step" data-onboarding-step="2">
+      <p class="eyebrow">CURRENT KITCHEN</p>
+      <h1>Let’s check<br><em>the essentials.</em></h1>
+      <div class="onboarding-checks">
+        <div id="onboardingCamera" class="checking"><i></i><span><b>Kitchen camera</b><small>Waiting to check</small></span></div>
+        <div id="onboardingThermal" class="checking"><i></i><span><b>Heat sensor</b><small>Waiting to check</small></span></div>
+        <div id="onboardingAlignment" class="checking"><i></i><span><b>Saved alignment</b><small>Waiting to check</small></span></div>
+      </div>
+      <p id="onboardingCheckSummary" class="onboarding-check-summary">This checks the kitchen already connected to this CookAlong.</p>
+      <button id="runOnboardingCheck" class="secondary-action" type="button">Run kitchen check</button>
+    </section>
+    <section class="onboarding-step" data-onboarding-step="3">
+      <p class="eyebrow">READY WHEN YOU ARE</p>
+      <h1>Start simple.<br><em>Learn as you cook.</em></h1>
+      <p>Try pan preheat first for the quickest introduction, or explore the Cook home whenever you are ready.</p>
+      <div class="onboarding-ready-card"><span>RECOMMENDED FIRST COOK</span><b>Preheat a pan</b><p>Watch CookAlong move from heating to nearly ready to ready.</p></div>
+    </section>
+    <div class="onboarding-actions"><button id="onboardingBack" type="button" hidden>Back</button><button id="onboardingNext" class="primary" type="button">Show me how →</button></div>
+  </dialog>
+
+  <dialog id="finishDialog" class="product-dialog confirm-dialog">
+    <p class="eyebrow">FINISH THIS COOK?</p><h2>Save the session and stop guidance?</h2>
+    <p>CookAlong will save the recorded stages and open your activity summary.</p>
+    <div><button id="cancelFinish" type="button">Keep cooking</button><button id="confirmFinish" class="primary" type="button">Finish & save</button></div>
+  </dialog>
+
+  <dialog id="completionDialog" class="product-dialog completion-dialog">
+    <span class="completion-mark">✓</span><p class="eyebrow">SESSION SAVED</p><h2 id="completionTitle">Nicely done.</h2>
+    <div class="completion-stats"><div><small>TIME</small><b id="completionTime">00:00</b></div><div><small>FINAL STAGE</small><b id="completionStage">Done</b></div><div><small>SAVED PAIRS</small><b id="completionFrames">0</b></div></div>
+    <div class="completion-actions"><button id="completionHome" type="button">Cook home</button><button id="completionActivity" class="primary" type="button">View activity</button></div>
+  </dialog>
   <script src="app.js?v=53"></script>
 </body>
 </html>

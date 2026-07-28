@@ -44,6 +44,18 @@ vibration cues. An always-visible cooking-stage strip lets the cook confirm or
 correct the current stage for built-in and custom recipes without opening
 Developer Mode.
 
+The first browser visit includes a four-part product introduction and a check of
+the currently connected kitchen. It can be replayed from Settings. During a
+session, Cook Mode shows the current and upcoming steps, elapsed time, pause,
+stage undo, signal freshness, and an actionable Ready / Still learning / Check
+the sensor trust state. Leaving or finishing an active cook requires
+confirmation, and a saved-session summary keeps the result visible before the
+user returns home or opens Activity.
+
+Readiness speech, cue sounds, and vibration are independent preferences.
+Voice-command listening remains an explicit Cook Mode action and every voice
+command has an equivalent on-screen control.
+
 Cooking runs start from the primary **Start CookAlong** action and record in the
 background. Water and pan stages advance automatically from calibrated thermal
 signals; cooks can still correct a stage when Developer Mode is enabled. Finish
