@@ -2055,7 +2055,6 @@ document.querySelectorAll('.page-tab').forEach(button => button.addEventListener
   const hashes = { homePage: 'cook', studioPage: 'calibration', livePage: 'live', recipesPage: 'recipes', socialPage: 'social', historyPage: 'history', settingsPage: 'settings' };
   location.hash = hashes[button.dataset.page];
   showPage(button.dataset.page);
-  button.closest('.utility-menu')?.removeAttribute('open');
 }));
 document.querySelector('.brand').addEventListener('click', event => { event.preventDefault(); location.hash = 'cook'; showPage('homePage'); });
 document.querySelectorAll('[data-start-cook]').forEach(button => button.addEventListener('click', () => {
