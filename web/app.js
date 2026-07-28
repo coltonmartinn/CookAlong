@@ -151,6 +151,7 @@ const guidancePrevious = document.querySelector('#guidancePrevious');
 const guidanceRepeat = document.querySelector('#guidanceRepeat');
 const voiceControl = document.querySelector('#voiceControl');
 const guidanceNext = document.querySelector('#guidanceNext');
+const cookStageButtons = document.querySelector('#cookStageButtons');
 const cookStepCounter = document.querySelector('#cookStepCounter');
 const cookActionSummary = document.querySelector('#cookActionSummary');
 const cookPrimaryAction = document.querySelector('#cookPrimaryAction');
@@ -1780,6 +1781,42 @@ function activeInstructions() {
   return [waterInstructions, panInstructions, eggInstructions, pastaInstructions, customInstructions].find(section => !section.hidden);
 }
 
+function stagesForCurrentCook() {
+  const builtIn = {
+    water: [['still-water', 'Still'], ['simmer', 'Simmer'], ['rolling-boil', 'Rolling boil']],
+    pan: [['pan-cold', 'Cold'], ['pan-heating', 'Heating'], ['pan-ready', 'Ready'], ['pan-too-hot', 'Too hot']],
+    eggs: [['pan-preheating', 'Preheating'], ['egg-added', 'Eggs added'], ['white-setting', 'Whites setting'], ['egg-done', 'Done']],
+    pasta: [['water-heating', 'Water heating'], ['pasta-added', 'Pasta added'], ['boiling-with-pasta', 'Boiling with pasta'], ['pasta-done', 'Done']],
+  };
+  if (activeCustomRecipe) {
+    return activeCustomRecipe.stages.map(stage => [recipeStageLabel(activeCustomRecipe, stage), stage.name || stage]);
+  }
+  return builtIn[predictionMode] || [];
+}
+
+function renderCookStages() {
+  cookStageButtons.replaceChildren(...stagesForCurrentCook().map(([stageLabel, stageName]) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.cookStage = stageLabel;
+    button.textContent = stageName;
+    button.classList.toggle('active', stageLabel === label);
+    button.setAttribute('aria-pressed', String(stageLabel === label));
+    return button;
+  }));
+}
+
+function markCookStage(nextLabel) {
+  if (nextLabel === 'egg-added' && !eggStartedAt) eggStartedAt = Date.now();
+  if (nextLabel === 'pasta-added' && !pastaStartedAt) {
+    pastaStartedAt = Date.now();
+    pastaBoilRecoveredAt = null;
+  }
+  selectRunLabel(nextLabel);
+  if (latestThermalData?.frame) updatePrediction(latestThermalData);
+  navigator.vibrate?.(45);
+}
+
 function renderGuidance() {
   const section = activeInstructions();
   if (!section) return;
@@ -1808,6 +1845,7 @@ function syncGuidanceToLabel(nextLabel) {
     if (stageIndex >= 0) guidanceIndex = stageIndex;
   }
   renderGuidance();
+  renderCookStages();
 }
 
 function moveGuidance(change) {
@@ -2040,6 +2078,10 @@ guidancePrevious.addEventListener('click', () => moveGuidance(-1));
 guidanceNext.addEventListener('click', () => moveGuidance(1));
 guidanceRepeat.addEventListener('click', speakCurrentGuidance);
 voiceControl.addEventListener('click', toggleVoiceControl);
+cookStageButtons.addEventListener('click', event => {
+  const button = event.target.closest('[data-cook-stage]');
+  if (button) markCookStage(button.dataset.cookStage);
+});
 cookPrimaryAction.addEventListener('click', () => {
   if (runStartedAt) moveGuidance(1);
   else beginCookAlong();

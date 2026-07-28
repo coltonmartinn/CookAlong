@@ -40,7 +40,9 @@ preheat, water, eggs, pasta, or a saved recipe to enter the focused Cook Mode.
 Cook Mode keeps one instruction visible at a time, provides a large contextual
 action, holds the display awake when supported, and can speak the current
 instruction. Readiness transitions use visible, spoken, and optional device
-vibration cues.
+vibration cues. An always-visible cooking-stage strip lets the cook confirm or
+correct the current stage for built-in and custom recipes without opening
+Developer Mode.
 
 Cooking runs start from the primary **Start CookAlong** action and record in the
 background. Water and pan stages advance automatically from calibrated thermal

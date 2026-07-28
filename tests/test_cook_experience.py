@@ -46,6 +46,12 @@ class CookExperienceTests(unittest.TestCase):
     def test_all_guided_flows_are_available_from_home(self) -> None:
         self.assertEqual(set(self.parser.start_cooks), {"water", "pan", "eggs", "pasta"})
 
+    def test_cooking_stages_can_be_marked_in_cook_mode(self) -> None:
+        self.assertIn("cookStageButtons", self.parser.ids)
+        for stage in ("still-water", "pan-ready", "egg-added", "pasta-added"):
+            self.assertIn(stage, self.script)
+        self.assertIn("markCookStage", self.script)
+
     def test_hands_busy_features_are_wired(self) -> None:
         for feature in ("speechSynthesis", "wakeLock", "navigator.vibrate"):
             self.assertIn(feature, self.script)
