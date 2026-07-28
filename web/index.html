@@ -9,19 +9,57 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#calibration" aria-label="CookAlong calibration"><span class="mark">C</span> CookAlong</a>
+    <a class="brand" href="#cook" aria-label="CookAlong home"><span class="mark">C</span> CookAlong</a>
     <div class="top-actions">
       <nav class="page-tabs" aria-label="CookAlong sections">
-        <button class="page-tab active" data-page="studioPage" aria-pressed="true">Calibration</button>
-        <button class="page-tab" data-page="livePage" aria-pressed="false">Live</button>
+        <button class="page-tab active" data-page="homePage" aria-pressed="true">Cook</button>
         <button class="page-tab" data-page="recipesPage" aria-pressed="false">Recipes</button>
-        <button class="page-tab" data-page="socialPage" aria-pressed="false">Social</button>
-        <button class="page-tab" data-page="historyPage" aria-pressed="false">Run history</button>
-        <button class="page-tab" data-page="settingsPage" aria-pressed="false">Settings</button>
+        <button class="page-tab" data-page="historyPage" aria-pressed="false">Activity</button>
       </nav>
-      <span class="privacy"><span></span> Local & private</span>
+      <details class="utility-menu">
+        <summary aria-label="Open device menu">Device</summary>
+        <div>
+          <button class="page-tab" data-page="studioPage" aria-pressed="false">Camera setup</button>
+          <button class="page-tab" data-page="socialPage" aria-pressed="false">Community recipes</button>
+          <button class="page-tab" data-page="settingsPage" aria-pressed="false">Settings & developer</button>
+          <span class="privacy"><span></span> Local & private</span>
+        </div>
+      </details>
     </div>
   </header>
+
+  <main id="homePage">
+    <section class="home-hero">
+      <div>
+        <p class="eyebrow">YOUR KITCHEN COMPANION</p>
+        <h1>What are we<br><em>cooking today?</em></h1>
+        <p class="lede">Choose a cooking flow. CookAlong will check the kitchen view, keep the current step visible, and tell you when it is time to act.</p>
+      </div>
+      <section class="preflight-card" aria-labelledby="preflightHeading">
+        <div class="preflight-heading"><div><small>KITCHEN CHECK</small><h2 id="preflightHeading">Getting CookAlong ready</h2></div><button id="refreshPreflight" type="button">Check again</button></div>
+        <ul>
+          <li id="preflightCamera" class="checking"><i></i><span><b>Kitchen camera</b><small>Checking the cooktop view…</small></span></li>
+          <li id="preflightThermal" class="checking"><i></i><span><b>Heat sensor</b><small>Checking temperature data…</small></span></li>
+          <li id="preflightAlignment" class="checking"><i></i><span><b>View alignment</b><small>Checking the saved setup…</small></span></li>
+        </ul>
+        <p id="preflightSummary" class="preflight-summary" aria-live="polite">Running a quick kitchen check.</p>
+      </section>
+    </section>
+
+    <section class="quick-cooks" aria-labelledby="quickCookHeading">
+      <div class="section-heading"><div><p class="eyebrow">START COOKING</p><h2 id="quickCookHeading">Pick a guided flow</h2></div><span>Guidance stays on this device</span></div>
+      <div class="cook-grid">
+        <button class="cook-card featured" type="button" data-start-cook="pan"><span class="cook-card-icon">◒</span><small>QUICK START</small><b>Preheat a pan</b><p>Choose a cooking range and get a clear ready cue.</p><span class="cook-card-action">Start preheating →</span></button>
+        <button class="cook-card" type="button" data-start-cook="water"><span class="cook-card-icon">◌</span><small>GUIDED</small><b>Boil water</b><p>Track heating, simmer, and rolling boil.</p><span class="cook-card-action">Start heating →</span></button>
+        <button class="cook-card" type="button" data-start-cook="eggs"><span class="cook-card-icon">○</span><small>GUIDED</small><b>Cook eggs</b><p>Preheat the pan, time the eggs, and watch the whites.</p><span class="cook-card-action">Start cooking →</span></button>
+        <button class="cook-card" type="button" data-start-cook="pasta"><span class="cook-card-icon">≈</span><small>GUIDED</small><b>Cook pasta</b><p>Follow the boil, recovery, timer, and finish.</p><span class="cook-card-action">Start cooking →</span></button>
+      </div>
+    </section>
+    <section class="home-footer-card">
+      <div><small>COOK AGAIN</small><h2>Your recipes and recent sessions</h2><p>Open your recipe library or review how the last cook went.</p></div>
+      <div><button type="button" data-home-page="recipesPage">Browse recipes</button><button type="button" data-home-page="historyPage">View activity</button></div>
+    </section>
+  </main>
 
   <main id="studioPage">
     <section class="intro">
@@ -90,14 +128,14 @@
   </main>
 
   <main id="livePage" hidden>
-    <section class="intro live-intro">
-      <p class="eyebrow">EXPERIMENTAL LIVE MODEL</p>
-      <h1>Watch your cooking<br><em>take shape</em></h1>
-      <p class="lede">Choose what you are cooking, follow the live thermal guidance, and collect better training data.</p>
+    <section class="cook-session-head">
+      <button id="exitCook" type="button" aria-label="Return to Cook home">← Cook home</button>
+      <div><p class="eyebrow">COOK MODE</p><h1 id="cookSessionTitle">Boiling water</h1></div>
+      <div class="session-status"><i></i><span id="sessionStatusText">Getting ready</span></div>
     </section>
     <section class="studio live-studio">
       <div id="liveViewerMount" class="viewer-mount">
-        <label class="predictor-mode" for="predictorMode"><span>What do you want to cook?</span><select id="predictorMode"><option value="water">Boiling water</option><option value="pan">Preheat a pan</option><option value="eggs">Eggs</option><option value="pasta">Pasta</option></select></label>
+        <label class="predictor-mode" for="predictorMode"><span>Cooking flow</span><select id="predictorMode"><option value="water">Boiling water</option><option value="pan">Preheat a pan</option><option value="eggs">Eggs</option><option value="pasta">Pasta</option></select></label>
         <div id="liveVisualSlot"></div>
         <section id="waterInstructions" class="cooking-instructions" aria-labelledby="waterInstructionsHeading">
           <div><small>BOILING WATER · INSTRUCTIONS</small><h2 id="waterInstructionsHeading">Record one continuous heating cycle</h2></div>
@@ -119,6 +157,12 @@
           <div><small>CUSTOM RECIPE · INSTRUCTIONS</small><h2 id="customInstructionsHeading">Select a saved recipe</h2></div>
           <ol id="customInstructionsList"></ol>
         </section>
+        <div class="guidance-controls" aria-label="Cooking step controls">
+          <button id="guidancePrevious" type="button">← Previous</button>
+          <button id="guidanceRepeat" type="button">Listen</button>
+          <button id="voiceControl" type="button">Voice</button>
+          <button id="guidanceNext" class="primary" type="button">Next step →</button>
+        </div>
       </div>
       <aside class="controls live-controls">
         <section id="waterPredictionCard" class="prediction-card waiting-signal" aria-labelledby="predictionHeading">
@@ -207,6 +251,9 @@
           <small class="prediction-disclaimer">Custom recipes are community guidance. Stay present and use appropriate food-safety checks.</small>
         </section>
 
+        <details id="developerTools" class="developer-tools">
+          <summary><span><b>Developer tools</b><small>Labels, training captures, recording, and diagnostics</small></span><i>⌄</i></summary>
+          <div class="developer-tools-content">
         <div class="divider"></div>
         <div id="waterLabelControls"><div class="step ground-truth-step"><span>01</span><div><small>GROUND TRUTH</small><b>You're labeling: Water</b><small>Update the label as the visible state changes.</small></div></div>
           <div class="labels" role="group" aria-label="Water capture label"><button class="label active" data-label="still-water">Still</button><button class="label" data-label="simmer">Simmer</button><button class="label" data-label="rolling-boil">Rolling boil</button></div>
@@ -237,8 +284,15 @@
           <div><dt>Thermal age</dt><dd id="debugThermalAge">—</dd></div><div><dt>View / label</dt><dd id="debugMode">Camera · Still</dd></div>
           <div><dt>Saved pairs</dt><dd id="debugFrames">0</dd></div><div><dt>Recorder</dt><dd id="debugRecorder">Idle</dd></div>
         </dl></details>
+          </div>
+        </details>
       </aside>
     </section>
+    <div class="cook-action-bar">
+      <div><small id="cookStepCounter">STEP 1</small><b id="cookActionSummary">Start with a cold pot</b></div>
+      <button id="finishCook" type="button">Finish cooking</button>
+      <button id="cookPrimaryAction" class="primary" type="button">Start CookAlong</button>
+    </div>
   </main>
 
   <main id="recipesPage" hidden>
@@ -306,6 +360,10 @@
       <label class="settings-group" for="predictionWindowSetting">
         <span><b>Prediction trend window</b><small>Longer windows are steadier; shorter windows react faster.</small></span>
         <select id="predictionWindowSetting"><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select>
+      </label>
+      <label class="settings-group settings-toggle" for="developerModeSetting">
+        <span><b>Developer mode</b><small>Expose sensor views, ground-truth labels, training captures, manual recording, and diagnostics while cooking.</small></span>
+        <input id="developerModeSetting" type="checkbox">
       </label>
       <label class="settings-group settings-toggle" for="showDiagnosticsSetting">
         <span><b>Show live diagnostics</b><small>Display camera, thermal, frame-age, and recorder details.</small></span>

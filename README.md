@@ -32,6 +32,26 @@ targets, camera pixels should remain unobscured except for intentional thermal
 markers, and sensor/prediction logic should stay separable from the browser UI so
 it can later sit behind a native mobile client.
 
+## Cook-first experience
+
+CookAlong opens on **Cook**, where a local preflight checks the kitchen camera,
+thermal sensor, and saved alignment before a guided flow begins. Choose pan
+preheat, water, eggs, pasta, or a saved recipe to enter the focused Cook Mode.
+Cook Mode keeps one instruction visible at a time, provides a large contextual
+action, holds the display awake when supported, and can speak the current
+instruction. Readiness transitions use visible, spoken, and optional device
+vibration cues.
+
+Cooking runs start from the primary **Start CookAlong** action and record in the
+background. Water and pan stages advance automatically from calibrated thermal
+signals; cooks can still correct a stage when Developer Mode is enabled. Finish
+the session to save the run and open Activity.
+
+Calibration, raw sensor views, ground-truth labels, training captures, manual
+recording, and live diagnostics remain available without crowding the everyday
+flow. Open **Device → Settings & developer** and enable **Developer mode** to
+expose them during Cook Mode.
+
 ## Pan Preheat assistant
 
 Choose **Preheat a pan** in Live to track the calibrated pan region against one
