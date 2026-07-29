@@ -52,16 +52,13 @@ the sensor trust state. Leaving or finishing an active cook requires
 confirmation, and a saved-session summary keeps the result visible before the
 user returns home or opens Activity.
 
-Readiness speech, cue sounds, and vibration are independent preferences.
-Voice-command listening remains an explicit Cook Mode action and every voice
-command has an equivalent on-screen control.
-
-Cook Mode also offers a persistent Compact view that reduces supporting copy and
-vertical spacing while retaining the camera, estimate, active instruction,
-stage controls, trust state, and 44px touch targets. Automatic stage changes
-animate the selected stage and explain the thermal reason. A shared notification
-system confirms important actions, warnings, saved sessions, and recoverable
-errors, with Undo attached to stage-change notifications.
+Cue sounds and vibration are independent preferences. Cook Mode also offers a
+persistent Hands-busy display that removes the camera and secondary details,
+enlarges the active instruction and stage controls, and retains essential
+actions. Automatic stage changes animate the selected stage and explain the
+thermal reason and confidence. A shared notification system confirms important
+actions, warnings, saved sessions, and recoverable errors, with Undo attached
+to stage-change notifications.
 
 Cooking runs start from the primary **Start CookAlong** action and record in the
 background. Water and pan stages advance automatically from calibrated thermal
@@ -70,8 +67,10 @@ the session to save the run and open Activity.
 
 Calibration, raw sensor views, ground-truth labels, training captures, manual
 recording, and live diagnostics remain available without crowding the everyday
-flow. Open **Device → Settings & developer** and enable **Developer mode** to
-expose them during Cook Mode.
+flow. Open **Settings & developer → Advanced & developer** and enable
+**Developer mode** to expose them during Cook Mode. On phones, the destinations
+stay in a safe-area-aware navigation bar; Cook Mode hides that navigation to
+keep the current instruction and cooking controls in focus.
 
 ## Pan Preheat assistant
 

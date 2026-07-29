@@ -5,9 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101713">
   <title>CookAlong</title>
-  <link rel="stylesheet" href="styles.css?v=35">
+  <script src="theme-init.js?v=2"></script>
+  <link rel="stylesheet" href="styles.css?v=42">
 </head>
 <body>
+  <a class="skip-link" href="#homePage">Skip to content</a>
   <header class="topbar">
     <a class="brand" href="#cook" aria-label="CookAlong home"><span class="mark">C</span> CookAlong</a>
     <div class="top-actions">
@@ -36,7 +38,10 @@
           <li id="preflightThermal" class="checking"><i></i><span><b>Heat sensor</b><small>Checking temperature data…</small></span></li>
           <li id="preflightAlignment" class="checking"><i></i><span><b>View alignment</b><small>Checking the saved setup…</small></span></li>
         </ul>
-        <p id="preflightSummary" class="preflight-summary" aria-live="polite">Running a quick kitchen check.</p>
+        <div class="preflight-footer">
+          <p id="preflightSummary" class="preflight-summary" aria-live="polite">Running a quick kitchen check.</p>
+          <button id="preflightFix" type="button" hidden>Open camera setup →</button>
+        </div>
       </section>
     </section>
 
@@ -128,15 +133,16 @@
       <div class="session-overview">
         <div class="session-status"><i></i><span id="sessionStatusText">Getting ready</span></div>
         <output id="cookElapsed" aria-label="Cooking time">00:00</output>
-        <button id="compactViewToggle" type="button" aria-pressed="false">Compact view</button>
+        <button id="handsBusyToggle" type="button" aria-pressed="false">Hands-busy mode</button>
         <button id="pauseCook" type="button" disabled>Pause</button>
       </div>
     </section>
     <section class="studio live-studio">
       <div id="liveViewerMount" class="viewer-mount">
-        <label class="predictor-mode" for="predictorMode"><span>Cooking flow</span><select id="predictorMode"><option value="water">Boiling water</option><option value="pan">Preheat a pan</option><option value="eggs">Eggs</option><option value="pasta">Pasta</option></select></label>
+        <label class="predictor-mode" for="predictorMode"><span>Change flow</span><select id="predictorMode"><option value="water">Boiling water</option><option value="pan">Preheat a pan</option><option value="eggs">Eggs</option><option value="pasta">Pasta</option></select></label>
         <div id="liveVisualSlot"></div>
         <div class="cooking-instructions-shell">
+        <div class="instruction-progress"><small id="cookStepCounter">STEP 1 OF 5</small></div>
         <section id="waterInstructions" class="cooking-instructions" aria-labelledby="waterInstructionsHeading">
           <div><small>BOILING WATER · INSTRUCTIONS</small><h2 id="waterInstructionsHeading">Record one continuous heating cycle</h2></div>
           <ol><li><b>Start cold</b><span>Fill the pot, select Still, and start the run before turning on the burner.</span></li><li><b>Heat continuously</b><span>Keep the pot, cameras, and burner setting fixed.</span></li><li><b>Mark simmer</b><span>Select Simmer when small sustained bubbles appear.</span></li><li><b>Mark rolling boil</b><span>Select Rolling boil when vigorous bubbling continues across the surface.</span></li><li><b>Capture cooling</b><span>Turn off the burner, record another 30–60 seconds, then stop the run.</span></li></ol>
@@ -159,8 +165,6 @@
         </section>
         <div class="guidance-controls" aria-label="Cooking step controls">
           <button id="guidancePrevious" type="button">← Previous</button>
-          <button id="guidanceRepeat" type="button">Listen</button>
-          <button id="voiceControl" type="button">Voice</button>
           <button id="guidanceNext" class="primary" type="button">Next step →</button>
         </div>
         <div id="nextStepPreview" class="next-step-preview"><small>UP NEXT</small><span>Heat continuously</span></div>
@@ -254,9 +258,9 @@
         </section>
 
         <section class="cook-stage-picker" aria-labelledby="cookStageHeading">
-          <div><small>COOKING STAGE</small><h2 id="cookStageHeading">What is happening now?</h2></div>
+          <div><small>CONFIRM WHAT YOU SEE</small><h2 id="cookStageHeading">Choose the cooking stage</h2></div>
           <div id="cookStageButtons" class="cook-stage-buttons" role="group" aria-label="Current cooking stage"></div>
-          <p>Tap to confirm or correct CookAlong.</p>
+          <p>Select one to confirm or correct CookAlong.</p>
         </section>
         <div id="stageExplanation" class="stage-explanation" hidden aria-live="polite">
           <span class="stage-explanation-icon">✓</span>
@@ -308,17 +312,24 @@
       </aside>
     </section>
     <div class="cook-action-bar">
-      <div><small id="cookStepCounter">STEP 1</small><b id="cookActionSummary">Start with a cold pot</b></div>
-      <button id="finishCook" type="button">Finish cooking</button>
+      <button id="stageSummaryAction" class="cook-stage-summary" type="button" aria-label="Current stage unknown. Confirm the cooking stage.">
+        <small>CURRENT STAGE</small><span><b id="cookStageSummary">Unknown</b><i id="cookStageSource">Confirm what you see</i></span>
+        <em id="cookStageConfidence" hidden></em>
+      </button>
+      <details class="cook-more-actions">
+        <summary aria-label="More cooking actions">•••</summary>
+        <button id="finishCook" type="button">Finish cooking</button>
+      </details>
       <button id="cookPrimaryAction" class="primary" type="button">Start CookAlong</button>
+      <span id="mobileMoreHint" class="mobile-more-hint" hidden>Finish cooking is under •••</span>
     </div>
   </main>
 
   <main id="recipesPage" hidden>
     <section class="history-head recipe-head">
-      <p class="eyebrow">RECIPE BUILDER</p>
-      <h1>Create your own cooking flow</h1>
-      <p class="lede">Write the instructions you want to follow and define the exact stage labels recorded with RGB and thermal data.</p>
+      <p class="eyebrow">YOUR RECIPES</p>
+      <h1>Cook your favorites again</h1>
+      <p class="lede">Start a saved recipe, or create a guided flow that keeps every step easy to reach while your hands are busy.</p>
     </section>
     <section class="recipe-builder-layout">
       <form id="recipeForm" class="recipe-form-card">
@@ -368,6 +379,28 @@
           <button type="button" data-temperature-unit="fahrenheit">Fahrenheit</button>
         </div>
       </div>
+      <div class="settings-group">
+        <div><b>Appearance</b><small>Choose the color theme used throughout CookAlong.</small></div>
+        <div class="appearance-control">
+          <div class="segmented" role="group" aria-label="Appearance">
+            <button type="button" data-color-theme="system">System</button>
+            <button type="button" data-color-theme="light">Light</button>
+            <button type="button" data-color-theme="dark">Dark</button>
+          </div>
+          <small id="effectiveTheme" class="effective-theme" hidden></small>
+        </div>
+      </div>
+      <label class="settings-group settings-toggle" for="highContrastSetting">
+        <span><b>Increase contrast</b><small>Strengthens borders and text for bright kitchens and outdoor visibility.</small></span>
+        <span class="settings-switch"><input id="highContrastSetting" type="checkbox"><i aria-hidden="true"></i><em aria-hidden="true"></em></span>
+      </label>
+      <div class="settings-group">
+        <div><b>Cooking display</b><small>Hands-busy mode keeps only the current instruction, stage, and essential actions visible.</small></div>
+        <div class="segmented" role="group" aria-label="Cooking display">
+          <button type="button" data-cooking-display="full">Full</button>
+          <button type="button" data-cooking-display="hands-busy">Hands-busy</button>
+        </div>
+      </div>
       <label class="settings-group" for="defaultViewSetting">
         <span><b>Default live view</b><small>View selected when CookAlong opens or preferences are reset.</small></span>
         <select id="defaultViewSetting"><option value="camera">Camera</option><option value="thermal">Thermal</option><option value="split">Side by side</option><option value="overlay">Overlay</option></select>
@@ -380,38 +413,39 @@
         <span><b>Prediction trend window</b><small>Longer windows are steadier; shorter windows react faster.</small></span>
         <select id="predictionWindowSetting"><option value="15">15 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select>
       </label>
-      <label class="settings-group settings-toggle" for="developerModeSetting">
-        <span><b>Developer mode</b><small>Expose sensor views, ground-truth labels, training captures, manual recording, and diagnostics while cooking.</small></span>
-        <input id="developerModeSetting" type="checkbox">
-      </label>
-      <label class="settings-group settings-toggle" for="spokenCuesSetting">
-        <span><b>Speak readiness cues</b><small>Announce moments such as “the pan is ready.” Instructions are still spoken only when you press Listen.</small></span>
-        <input id="spokenCuesSetting" type="checkbox">
-      </label>
       <label class="settings-group settings-toggle" for="soundCuesSetting">
         <span><b>Play cue sounds</b><small>Use a short chime for ready states and important transitions.</small></span>
-        <input id="soundCuesSetting" type="checkbox">
+        <span class="settings-switch"><input id="soundCuesSetting" type="checkbox"><i aria-hidden="true"></i><em aria-hidden="true"></em></span>
       </label>
       <label class="settings-group settings-toggle" for="vibrationCuesSetting">
         <span><b>Vibrate for cues</b><small>Use device vibration when supported. Every cue also remains visible.</small></span>
-        <input id="vibrationCuesSetting" type="checkbox">
+        <span class="settings-switch"><input id="vibrationCuesSetting" type="checkbox"><i aria-hidden="true"></i><em aria-hidden="true"></em></span>
+      </label>
+      <details class="advanced-settings">
+        <summary><span><b>Advanced & developer</b><small>Sensor overlays, diagnostics, and training tools</small></span><i>⌄</i></summary>
+        <div>
+      <label class="settings-group settings-toggle" for="developerModeSetting">
+        <span><b>Developer mode</b><small>Expose sensor views, ground-truth labels, training captures, manual recording, and diagnostics while cooking.</small></span>
+        <span class="settings-switch"><input id="developerModeSetting" type="checkbox"><i aria-hidden="true"></i><em aria-hidden="true"></em></span>
       </label>
       <label class="settings-group settings-toggle" for="showDiagnosticsSetting">
         <span><b>Show live diagnostics</b><small>Display camera, thermal, frame-age, and recorder details.</small></span>
-        <input id="showDiagnosticsSetting" type="checkbox">
+        <span class="settings-switch"><input id="showDiagnosticsSetting" type="checkbox"><i aria-hidden="true"></i><em aria-hidden="true"></em></span>
       </label>
       <label class="settings-group settings-toggle" for="showHottestPixelSetting">
         <span><b>Label hottest thermal pixel</b><small>Show a crosshair and temperature on the hottest MLX90640 pixel.</small></span>
-        <input id="showHottestPixelSetting" type="checkbox">
+        <span class="settings-switch"><input id="showHottestPixelSetting" type="checkbox"><i aria-hidden="true"></i><em aria-hidden="true"></em></span>
       </label>
       <label class="settings-group settings-toggle" for="showMedianRoiSetting">
         <span><b>Show pan median pixels</b><small>Overlay the auto-centered thermal pixels included in the selected pan median and show its calculated temperature.</small></span>
-        <input id="showMedianRoiSetting" type="checkbox">
+        <span class="settings-switch"><input id="showMedianRoiSetting" type="checkbox"><i aria-hidden="true"></i><em aria-hidden="true"></em></span>
       </label>
       <label class="settings-group settings-toggle" for="inspectThermalPixelSetting">
         <span><b>Enable thermal pixel inspector</b><small>Click the heatmap or overlay to pin and monitor a specific pixel.</small></span>
-        <input id="inspectThermalPixelSetting" type="checkbox">
+        <span class="settings-switch"><input id="inspectThermalPixelSetting" type="checkbox"><i aria-hidden="true"></i><em aria-hidden="true"></em></span>
       </label>
+        </div>
+      </details>
       <div class="settings-footer"><p id="settingsStatus">Preferences are stored only in this browser.</p><div><button id="restartOnboarding" type="button">Replay introduction</button><button id="resetSettings" type="button">Reset defaults</button></div></div>
     </section>
   </main>
@@ -459,6 +493,11 @@
     <p>CookAlong will save the recorded stages and open your activity summary.</p>
     <div><button id="cancelFinish" type="button">Keep cooking</button><button id="confirmFinish" class="primary" type="button">Finish & save</button></div>
   </dialog>
+  <dialog id="resetSettingsDialog" class="product-dialog confirm-dialog">
+    <p class="eyebrow">RESET ALL SETTINGS?</p><h2>Restore every preference to its default?</h2>
+    <p>This will reset appearance, cooking display, cues, camera view, and developer options on this browser.</p>
+    <div><button id="cancelResetSettings" type="button">Keep settings</button><button id="confirmResetSettings" class="primary" type="button">Reset defaults</button></div>
+  </dialog>
 
   <dialog id="completionDialog" class="product-dialog completion-dialog">
     <span class="completion-mark">✓</span><p class="eyebrow">SESSION SAVED</p><h2 id="completionTitle">Nicely done.</h2>
@@ -466,6 +505,6 @@
     <div class="completion-actions"><button id="completionHome" type="button">Cook home</button><button id="completionActivity" class="primary" type="button">View activity</button></div>
   </dialog>
   <div id="toastRegion" class="toast-region" aria-live="polite" aria-label="Notifications"></div>
-  <script src="app.js?v=53"></script>
+  <script src="app.js?v=55"></script>
 </body>
 </html>
