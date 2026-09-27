@@ -324,6 +324,9 @@ Responses storage is disabled for these requests.
 If a vision request fails, the phone page now shows whether the server has no
 key, cannot reach the cloud, or receives an HTTP error from the API. CookAlong
 also reads its local `.chef.env` file if the service environment omits the key.
+For HTTP 429 responses, the phone page distinguishes exhausted API credits,
+organization or project spend limits, organization usage limits, and temporary
+rate limits when the API supplies an error code.
 
 For voice on the iPhone while using the current HTTP hotspot page, create a
 shortcut named **Ask CookAlong** with these actions in order:

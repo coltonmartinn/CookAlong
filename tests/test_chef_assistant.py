@@ -103,6 +103,17 @@ class ChefAssistantTests(unittest.TestCase):
         self.assertEqual(result["cloud_error"], "http_401")
         self.assertIn("rejected its API key", result["answer"])
 
+    def test_cloud_limit_error_distinguishes_empty_credits_from_rate_limit(self):
+        for code, expected in (("credit_balance_exhausted", "credit balance is empty"), ("slow_down", "rate-limited")):
+            with self.subTest(code=code):
+                body = io.BytesIO(json.dumps({"error": {"type": "insufficient_quota", "code": code}}).encode())
+                failure = urllib.error.HTTPError("https://api.openai.com/v1/responses", 429, "Too Many Requests", {}, body)
+                with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}), \
+                     patch("web.chef_assistant.urllib.request.urlopen", side_effect=failure):
+                    result = ask("What do you see?", {}, [], False, b"jpeg")
+                self.assertEqual(result["cloud_error"], code)
+                self.assertIn(expected, result["answer"])
+
     def test_studio_question_uses_current_stove_frame_and_thermal_snapshot(self):
         from web import server
 

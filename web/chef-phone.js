@@ -74,6 +74,12 @@ async function ask(question) {
       http_401: 'Cloud chef rejected the API key',
       http_403: 'Cloud chef denied access',
       http_429: 'Cloud chef rate or account limit',
+      credit_balance_exhausted: 'OpenAI API credits exhausted',
+      organization_spend_limit_exceeded: 'OpenAI organization spend limit reached',
+      project_spend_limit_exceeded: 'OpenAI project spend limit reached',
+      organization_usage_limit_exceeded: 'OpenAI organization usage limit reached',
+      rate_limit_exceeded: 'OpenAI API rate limit reached',
+      slow_down: 'OpenAI API is temporarily rate-limiting requests',
       connection: 'Pi could not reach the cloud chef',
     };
     const note = data.camera_used ? 'Used a fresh stove image and available heat data'
