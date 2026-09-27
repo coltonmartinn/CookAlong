@@ -18,8 +18,11 @@ class RunRecorder:
         self._started_at: float | None = None
         self._frame_count = 0
         self._label = "heating"
+        self._paused_at: float | None = None
+        self._paused_seconds = 0.0
+        self._last_activity_at: float | None = None
 
-    def start(self, label: str = "heating") -> dict[str, object]:
+    def start(self, label: str = "heating", recipe: dict[str, object] | None = None) -> dict[str, object]:
         with self._lock:
             if self._directory is not None:
                 raise RuntimeError("A cooking run is already active")
@@ -36,6 +39,9 @@ class RunRecorder:
             self._started_at = time.time()
             self._frame_count = 0
             self._label = safe_label
+            self._paused_at = None
+            self._paused_seconds = 0.0
+            self._last_activity_at = self._started_at
             metadata = {
                 "run_id": directory.name,
                 "started_at": datetime.now().astimezone().isoformat(),
@@ -43,6 +49,8 @@ class RunRecorder:
                 "rgb_interval_seconds": 1,
                 "thermal_shape": [24, 32],
             }
+            if recipe:
+                metadata["recipe"] = recipe
             (directory / "run.json").write_text(json.dumps(metadata, indent=2) + "\n")
             return self._status_unlocked()
 
@@ -54,6 +62,25 @@ class RunRecorder:
             if not safe_label:
                 raise ValueError("A cooking-state label is required")
             self._label = safe_label
+            self._last_activity_at = time.time()
+            return self._status_unlocked()
+
+    def pause(self) -> dict[str, object]:
+        with self._lock:
+            if self._directory is None:
+                raise RuntimeError("No cooking run is active")
+            if self._paused_at is None:
+                self._paused_at = self._last_activity_at or time.time()
+            return self._status_unlocked()
+
+    def resume(self) -> dict[str, object]:
+        with self._lock:
+            if self._directory is None:
+                raise RuntimeError("No cooking run is active")
+            if self._paused_at is not None:
+                self._paused_seconds += max(0.0, time.time() - self._paused_at)
+                self._paused_at = None
+            self._last_activity_at = time.time()
             return self._status_unlocked()
 
     def record_current(self, rgb: bytes, thermal: dict[str, object], client_time_ms: float | None = None) -> dict[str, object]:
@@ -65,9 +92,12 @@ class RunRecorder:
         with self._lock:
             if self._directory is None:
                 raise RuntimeError("No cooking run is active")
+            if self._paused_at is not None:
+                raise RuntimeError("The cooking run is paused")
             if not thermal.get("available") or len(thermal.get("frame", [])) != 768:
                 raise RuntimeError("No complete thermal frame is available")
             self._frame_count += 1
+            self._last_activity_at = time.time()
             sequence = self._frame_count
             stem = f"{sequence:06d}"
             (self._directory / "rgb" / f"{stem}.jpg").write_bytes(rgb)
@@ -116,16 +146,23 @@ class RunRecorder:
             self._started_at = None
             self._frame_count = 0
             self._label = "heating"
+            self._paused_at = None
+            self._paused_seconds = 0.0
+            self._last_activity_at = None
             result["active"] = False
             return result
 
     def _status_unlocked(self) -> dict[str, object]:
         active = self._directory is not None
+        now = time.time()
+        paused_now = max(0.0, now - self._paused_at) if self._paused_at else 0.0
+        duration = max(0.0, now - self._started_at - self._paused_seconds - paused_now) if self._started_at else 0
         return {
             "active": active,
+            "paused": active and self._paused_at is not None,
             "run_id": self._directory.name if self._directory else None,
             "frame_count": self._frame_count,
-            "duration_seconds": round(time.time() - self._started_at, 1) if self._started_at else 0,
+            "duration_seconds": round(duration, 1),
             "current_label": self._label if active else None,
         }
 

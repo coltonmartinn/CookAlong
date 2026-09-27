@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 64 64">
+  <title>CookAlong pan and steam logo</title>
+  <rect width="64" height="64" rx="16" fill="#110b13"/>
+  <g fill="none" stroke="#ffc17f" stroke-linecap="round" stroke-linejoin="round" stroke-width="3">
+    <path d="M15 39h34a17 17 0 0 1-34 0Z"/>
+    <path d="M49 42h7"/>
+    <path d="M23 31c-4-5 4-7 0-14"/>
+    <path d="M32 31c-4-5 4-7 0-14"/>
+    <path d="M41 31c-4-5 4-7 0-14"/>
+  </g>
+</svg>

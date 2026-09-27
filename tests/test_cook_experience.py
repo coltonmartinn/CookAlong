@@ -47,6 +47,38 @@ class CookExperienceTests(unittest.TestCase):
     def test_all_guided_flows_are_available_from_home(self) -> None:
         self.assertEqual(set(self.parser.start_cooks), {"water", "pan", "eggs", "pasta"})
 
+    def test_kitchen_views_are_available_without_starting_a_cook(self) -> None:
+        self.assertIn("viewerPage", self.parser.pages)
+        self.assertRegex(self.markup, r'data-page="viewerPage"[^>]*>Kitchen view</button>')
+        for view in ("camera", "thermal", "overlay"):
+            self.assertIn(f'data-view="{view}"', self.markup)
+        self.assertIn("if (location.hash === '#kitchen') return 'viewerPage';", self.script)
+        self.assertIn("standaloneViewerMount').append(visualColumn)", self.script)
+        self.assertIn("BODY_HEAT_SCALE_MIN_F = 65", self.script)
+        self.assertIn("BODY_HEAT_SCALE_MAX_F = 120", self.script)
+        self.assertIn("currentPage === 'viewerPage'", self.script)
+
+    def test_mount_calibration_workspace_has_the_complete_remount_flow(self) -> None:
+        for control in (
+            "calibrationChooser", "calibrationWorkspace", "backToCalibrationChooser",
+            "mountProgress", "showFrameGuide", "showCenterGuide", "cameraZoom",
+            "calibrationProfile", "calibrateThermal", "calibrationSampleStatus",
+            "calibrationQuality", "mountNotes", "mountMoved", "resetCalibrationDialog",
+        ):
+            self.assertIn(control, self.parser.ids)
+        for check in ("secure", "clean", "frame", "clearance"):
+            self.assertIn(f'data-mount-check="{check}"', self.markup)
+        for behavior in (
+            "showCalibrationChooser", "openCalibrationWorkspace", "initializeMountWorkspace", "renderCalibrationSampleStatus",
+            "calibrationQualityFor", "/api/thermal-calibration/invalidate",
+        ):
+            self.assertIn(behavior, self.script)
+        self.assertIn(".framing-guide", self.styles)
+        self.assertRegex(self.markup, r'data-page="studioPage"[^>]*>Calibrate</button>')
+        self.assertIn('data-calibration-workspace="mount"', self.markup)
+        self.assertIn('data-calibration-workspace="cameras"', self.markup)
+        self.assertIn("Mount moved · clear old alignment", self.markup)
+
     def test_cooking_stages_can_be_marked_in_cook_mode(self) -> None:
         self.assertIn("cookStageButtons", self.parser.ids)
         for stage in ("still-water", "pan-ready", "egg-added", "pasta-added"):
@@ -60,8 +92,10 @@ class CookExperienceTests(unittest.TestCase):
             self.assertIn(control, self.parser.ids)
         for removed in ("guidanceRepeat", "voiceControl", "compactViewToggle"):
             self.assertNotIn(removed, self.parser.ids)
-        for removed in ("speechSynthesis", "SpeechRecognition", "compactCook"):
+        for removed in ("compactCook",):
             self.assertNotIn(removed, self.script)
+        for voice_feature in ("speechSynthesis", "SpeechRecognition", "/api/chef/ask"):
+            self.assertIn(voice_feature, self.script)
 
     def test_developer_controls_are_progressively_disclosed(self) -> None:
         self.assertIn("developerTools", self.parser.ids)
@@ -75,6 +109,52 @@ class CookExperienceTests(unittest.TestCase):
         self.assertIn("toggleCookingPause", self.script)
         self.assertIn("undoLastStage", self.script)
 
+    def test_saved_run_requires_an_explicit_resume(self) -> None:
+        for control in ("savedRunCard", "resumeSavedRun", "endSavedRun", "endSavedRunDialog", "connectionBanner"):
+            self.assertIn(control, self.parser.ids)
+        self.assertIn("/api/runs/pause", self.script)
+        self.assertIn("function resumeSavedRun", self.script)
+        self.assertIn("Resume whenever you’re ready", self.markup)
+
+    def test_recipe_and_activity_polish_is_available(self) -> None:
+        for control in ("cancelRecipeEdit", "deleteRecipeDialog", "completionCookAgain", "skipCookFeedback"):
+            self.assertIn(control, self.parser.ids)
+        for behavior in ("saveRecipeDraft", "editRecipe", "duplicateRecipe", "data-cook-again-mode"):
+            self.assertIn(behavior, self.script)
+        self.assertIn('value="unsure"', self.markup)
+        self.assertIn(".developer-mode .developer-only", self.styles)
+
+    def test_alpha_users_can_delete_cooks_and_attach_issue_reports(self) -> None:
+        for control in ("deleteRunDialog", "confirmDeleteRun", "completionReportProblem"):
+            self.assertIn(control, self.parser.ids)
+        self.assertIn("data-delete-run", self.script)
+        self.assertIn("pendingProblemContext", self.script)
+        self.assertIn("cannot be recovered", self.script)
+
+    def test_alpha_feedback_recovery_and_support_are_present(self) -> None:
+        for control in (
+            "cookFeedbackForm", "problemDialog", "alphaKitchenCheck", "alphaUpdateCheck",
+            "alphaReload", "alphaReportProblem", "cookViewToggle", "stageCorrection",
+            "cookFeedbackQuestion", "cookFeedbackDetail",
+        ):
+            self.assertIn(control, self.parser.ids)
+        for behavior in (
+            "cookalong-active-session-v1", "restoreActiveRun", "postFeedback",
+            "clientDiagnostics", "refreshAlphaSupport",
+        ):
+            self.assertIn(behavior, self.script)
+        self.assertIn("never kitchen images", self.markup.lower())
+        self.assertIn('name="cue_timing"', self.markup)
+        self.assertIn("currentRecipeFeedbackContext", self.script)
+        self.assertIn("manual_stage_corrections", self.script)
+
+    def test_healthy_preflight_is_compact_and_camera_views_are_available(self) -> None:
+        self.assertIn("preflightCard.classList.toggle('ready'", self.script)
+        self.assertIn(".preflight-card.ready ul{display:none}", self.styles)
+        self.assertIn(".cook-mode:not(.show-cook-view) #liveVisualSlot{display:none}", self.styles)
+        self.assertIn("let cookViewVisible = true", self.script)
+        self.assertNotIn(".cook-mode:not(.developer-mode) .view-tabs", self.styles)
+
     def test_trust_and_optional_cues_are_user_visible(self) -> None:
         for control in ("trustCard", "trustAction", "soundCuesSetting", "vibrationCuesSetting"):
             self.assertIn(control, self.parser.ids)
@@ -86,6 +166,22 @@ class CookExperienceTests(unittest.TestCase):
         self.assertIn("@keyframes button-confirm", self.styles)
         self.assertIn("prefers-reduced-motion:reduce", self.styles)
         self.assertIn("button.classList.add('button-confirmed')", self.script)
+
+    def test_desktop_tab_changes_have_reduced_motion_safe_transitions(self) -> None:
+        self.assertIn("page-entering", self.script)
+        self.assertIn("@keyframes desktop-page-enter", self.styles)
+        self.assertIn("prefers-reduced-motion:no-preference", self.styles)
+
+    def test_completed_cooking_steps_have_checkmarks_and_motion_feedback(self) -> None:
+        self.assertIn("cookStepChecks", self.parser.ids)
+        self.assertIn("complete-guidance", self.script)
+        self.assertIn("completing-guidance", self.script)
+        self.assertIn("✓ STEP ${guidanceIndex + 1} COMPLETE", self.script)
+        self.assertIn(".instruction-step.complete", self.styles)
+        self.assertIn('cx="10" cy="10"', self.script)
+        self.assertIn("function guidanceNumberPath", self.script)
+        self.assertIn("@keyframes guidance-complete", self.styles)
+        self.assertIn("prefers-reduced-motion: reduce", self.script)
 
     def test_notifications_hands_busy_view_and_stage_explanations_are_present(self) -> None:
         for control in ("toastRegion", "handsBusyToggle", "stageExplanation"):
@@ -122,7 +218,12 @@ class CookExperienceTests(unittest.TestCase):
         self.assertIsNotNone(action_bar)
         self.assertNotIn('id="cookStepCounter"', action_bar.group())
         self.assertIn('id="cookStageSummary"', action_bar.group())
-        self.assertRegex(self.markup, r'<div class="cooking-instructions-shell">\s*<div class="instruction-progress"><small id="cookStepCounter"')
+        self.assertRegex(
+            self.markup,
+            r'<div class="cooking-instructions-shell">\s*'
+            r'<div class="instruction-progress">\s*'
+            r'<small id="cookStepCounter"',
+        )
         self.assertIn(".instruction-progress{position:absolute", self.styles)
         self.assertIn("top:12px;right:16px", self.styles)
         self.assertNotIn('id="cookActionSummary"', action_bar.group())

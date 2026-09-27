@@ -1,10 +1,41 @@
-"""Background C920 reader shared by every CookAlong browser client."""
+"""Background Raspberry Pi camera reader shared by every CookAlong client."""
 
 from __future__ import annotations
 
 import threading
 import time
+import sys
 from typing import Callable
+
+
+class Picamera2Capture:
+    """Capture adapter for the Raspberry Pi OV5647 camera."""
+
+    def __init__(self) -> None:
+        try:
+            from picamera2 import Picamera2
+        except ModuleNotFoundError:
+            # Raspberry Pi OS provides Picamera2 outside CookAlong's venv.
+            # Append the path so the venv's newer NumPy/OpenCV stay preferred.
+            sys.path.append("/usr/lib/python3/dist-packages")
+            from picamera2 import Picamera2
+
+        self._camera = Picamera2(0)
+        configuration = self._camera.create_video_configuration(
+            main={"size": (1280, 720), "format": "RGB888"},
+            controls={"FrameRate": 30},
+            buffer_count=4,
+        )
+        self._camera.configure(configuration)
+        self._camera.start()
+
+    def read(self) -> tuple[bool, object]:
+        frame = self._camera.capture_array("main")
+        return frame is not None, frame
+
+    def release(self) -> None:
+        self._camera.stop()
+        self._camera.close()
 
 
 class CameraSource:
@@ -23,7 +54,7 @@ class CameraSource:
         self._width = 0
         self._height = 0
         self._sequence = 0
-        self._error: str | None = "C920 is starting"
+        self._error: str | None = "OV5647 is starting"
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -31,7 +62,7 @@ class CameraSource:
         if self._thread and self._thread.is_alive():
             return
         self._stop.clear()
-        self._thread = threading.Thread(target=self._run, name="c920", daemon=True)
+        self._thread = threading.Thread(target=self._run, name="ov5647", daemon=True)
         self._thread.start()
 
     def stop(self) -> None:
@@ -62,18 +93,7 @@ class CameraSource:
 
     @staticmethod
     def _make_capture() -> object:
-        import cv2
-
-        capture = cv2.VideoCapture("/dev/video0", cv2.CAP_V4L2)
-        capture.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
-        capture.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
-        capture.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
-        capture.set(cv2.CAP_PROP_FPS, 30)
-        capture.set(cv2.CAP_PROP_BUFFERSIZE, 1)
-        if not capture.isOpened():
-            capture.release()
-            raise RuntimeError("Could not open /dev/video0")
-        return capture
+        return Picamera2Capture()
 
     @staticmethod
     def _encode_jpeg(frame: object) -> tuple[bytes, int, int]:
@@ -82,7 +102,7 @@ class CameraSource:
         height, width = frame.shape[:2]
         ok, encoded = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), 82])
         if not ok:
-            raise RuntimeError("Could not encode C920 frame")
+            raise RuntimeError("Could not encode OV5647 frame")
         return encoded.tobytes(), int(width), int(height)
 
     def _run(self) -> None:
@@ -95,7 +115,7 @@ class CameraSource:
                     capture = self._capture_factory()
                 ok, raw = capture.read()
                 if not ok or raw is None:
-                    raise RuntimeError("C920 returned no frame")
+                    raise RuntimeError("OV5647 returned no frame")
                 frame, width, height = self._jpeg_encoder(raw)
                 with self._lock:
                     self._frame = frame

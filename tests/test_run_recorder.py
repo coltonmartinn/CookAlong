@@ -49,6 +49,20 @@ class RunRecorderTests(unittest.TestCase):
             self.assertEqual(event["label"], "simmer")
             self.assertEqual(recorder.status()["current_label"], "simmer")
 
+    def test_paused_run_waits_for_an_explicit_resume(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            recorder = RunRecorder(Path(temporary))
+            started = recorder.start("heating", {"recipe_name": "Boil water", "flow": "water"})
+            paused = recorder.pause()
+            self.assertTrue(paused["active"])
+            self.assertTrue(paused["paused"])
+            with self.assertRaisesRegex(RuntimeError, "paused"):
+                recorder.record_current(b"jpeg", {"available": True, "frame": [20] * 768})
+            resumed = recorder.resume()
+            self.assertFalse(resumed["paused"])
+            metadata = json.loads((Path(temporary) / started["run_id"] / "run.json").read_text())
+            self.assertEqual(metadata["recipe"]["flow"], "water")
+
 
 if __name__ == "__main__":
     unittest.main()

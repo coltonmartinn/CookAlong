@@ -3,11 +3,13 @@ __pycache__/
 
 # The project owns its Python environment.
 .venv/
+.chef.env
 
 # Locally collected cooking data and generated analysis artifacts.
 runs/
 captures/
 recipes/
+feedback/
 calibration/*.json
 calibration/still-water/
 

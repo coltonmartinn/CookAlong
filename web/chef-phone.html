@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111815">
+  <title>CookAlong · Talk to the chef</title>
+  <link rel="stylesheet" href="chef.css?v=3">
+  <script defer src="chef-phone.js?v=1"></script>
+</head>
+<body class="phone">
+  <div class="phone-shell">
+    <header class="phone-header"><a class="brand" href="/chef/"><span class="brand-mark">C</span><span>CookAlong <small>YOUR CHEF</small></span></a><span id="phoneStatus" class="connection-pill"><i></i> Connecting</span></header>
+    <main class="phone-main">
+      <div class="phone-intro"><p class="eyebrow">LIVE KITCHEN ASSISTANT</p><h1>What can I help with?</h1><p>Ask about what’s happening on the stove. The chef sees a fresh camera frame each time you ask.</p></div>
+      <div class="phone-preview"><img id="phoneFrame" alt="Live stove camera"><div id="phoneFrameEmpty" class="preview-empty" hidden>Waiting for the kitchen camera</div><span class="preview-label"><i></i> STOVE VIEW</span></div>
+      <div id="conversation" class="conversation" role="log" aria-live="polite"><div class="welcome-message">Try “Does the water look ready?” or “What should I do next?”</div></div>
+      <form id="questionForm" class="question-form"><label for="questionInput" class="sr-only">Question for the chef</label><input id="questionInput" name="question" maxlength="500" autocomplete="off" placeholder="Ask about your cooking…" required><button type="submit" aria-label="Send question">↑</button></form>
+      <button id="micButton" class="mic-button" type="button"><span aria-hidden="true">◉</span><span id="micLabel">Tap to talk to the chef</span></button>
+      <p id="voiceHelp" class="voice-help" hidden></p>
+      <details class="shortcut-help"><summary>Using iPhone on a plain HTTP hotspot?</summary><p>iPhone browsers may block microphone access on a local HTTP address. You can still speak with a Siri Shortcut:</p><ol><li>Create a shortcut named <b>Ask CookAlong</b> with <b>Dictate Text</b>.</li><li>Add <b>Get Contents of URL</b>: <code id="shortcutUrl"></code>. Choose POST, JSON, and set <code>question</code> to Dictated Text.</li><li>Add <b>Get Dictionary Value</b> for <code>answer</code>, then <b>Speak Text</b>.</li></ol><p>Say “Hey Siri, Ask CookAlong.” Each question uses a fresh stove frame.</p></details>
+    </main>
+  </div>
+</body>
+</html>

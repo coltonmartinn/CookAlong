@@ -1,6 +1,6 @@
 # CookAlong
 
-CookAlong is a standalone Raspberry Pi cooking assistant for a Logitech C920 RGB
+CookAlong is a standalone Raspberry Pi cooking assistant for an OV5647 RGB
 camera and an MLX90640 thermal camera. Its local web interface supports live
 RGB/thermal viewing, camera-to-thermal alignment, labeled captures, synchronized
 cooking runs, run analysis, and a local recipe library.
@@ -20,8 +20,9 @@ temperatures within 2.5°C of it transparent. This keeps the RGB camera clear
 without cutting off cooler pan edges merely because they are below the fixed
 cooking-scale floor. Visible temperature readings retain their normal heatmap
 colors and opacity.
-The visible cooking-temperature range is stretched from green through yellow and
-red to white, matching the scale displayed below the viewport.
+The standalone Kitchen view uses a 65–120°F body-heat scale so hands and other
+warm objects remain easy to see. Cook and calibration views retain the broader
+100–450°F cooking scale. The current range is shown below the viewport.
 
 ## Mobile product direction
 
@@ -51,6 +52,17 @@ stage undo, signal freshness, and an actionable Ready / Still learning / Check
 the sensor trust state. Leaving or finishing an active cook requires
 confirmation, and a saved-session summary keeps the result visible before the
 user returns home or opens Activity.
+
+For alpha testing, a healthy kitchen check collapses to a compact ready state
+and the kitchen camera remains hidden in Cook Mode until requested. Active cooks
+recover their flow, step, stage, timer, and recording after a refresh or local
+connection interruption. The completion screen collects an optional usefulness
+rating, while Settings → Alpha support provides health checks, update status,
+reload, troubleshooting, and issue reporting. Recipe completion feedback records
+helpfulness and whether automatic cues were early, about right, late, or missed;
+it is linked to the saved run as `feedback.json` and embedded in `run.json` as a
+structured training signal. A global copy remains under `feedback/`. Diagnostic
+reports contain app and sensor state but never kitchen images.
 
 Cue sounds and vibration are independent preferences. Cook Mode also offers a
 persistent Hands-busy display that removes the camera and secondary details,
@@ -88,7 +100,7 @@ are experimental surface guidance rather than safety or doneness measurements.
 The current setup is designed for:
 
 - A 64-bit Raspberry Pi running Raspberry Pi OS or Debian Bookworm
-- A Logitech C920 available at `/dev/video0`
+- A Raspberry Pi OV5647 camera connected through CSI
 - An MLX90640 on the Pi's I2C bus
 - Python 3.11 or a compatible newer Python 3 release
 
@@ -154,15 +166,39 @@ Open `http://127.0.0.1:8095` in a browser on the Pi. Browser camera access
 normally requires localhost or HTTPS; plain HTTP through the Pi's LAN address may
 be rejected by the browser.
 
-The viewer can show the C920, the MLX90640 heatmap, a side-by-side view, or a
-thermal overlay. The thermal display uses a fixed 100–450°F cooking scale. Its
-image is rotated 90 degrees clockwise and mirrored for the current cook-facing
-mount.
+To open CookAlong from another device on the same network, find the Pi's current
+address with `hostname -I` on the Pi, then open `http://<Pi-address>:8095` on
+that device. The address can change when the Pi joins a different Wi-Fi network
+or an iPhone hotspot; no server setting needs to change because CookAlong listens
+on all network interfaces. If the page does not load, check that both devices
+are connected to the same hotspot and that the service is running. Features
+that request the viewing device's camera may require HTTPS or localhost.
+
+For the current iPhone hotspot, if `172.20.10.7` is the Pi's Wi-Fi address,
+open `http://172.20.10.7:8095`. The previous `192.168.50.50` address only
+works from a network that can reach it; `172.17.0.1` may be a local container
+bridge rather than the hotspot connection.
+
+The viewer can show the OV5647, the MLX90640 heatmap, a side-by-side view, or a
+thermal overlay. Kitchen view uses a 65–120°F body-heat scale; Cook and
+calibration use a 100–450°F cooking scale. The thermal image is rotated 90
+degrees clockwise and mirrored for the current cook-facing mount.
 
 ### Align the RGB and thermal images
 
-Enable the camera, choose an **Alignment profile**, and select **Align thermal
-image**:
+Open **Calibrate**, then choose **Calibrate the mount** after installing or moving
+the device. Work through the rigidity, lens, framing, and heat-clearance checklist
+before collecting a new alignment. The live safe-area and center-line guides can
+be toggled independently; use the camera zoom and cook-facing orientation controls
+to lock the final view, then record the mount height and position in **Mount notes**.
+
+If a previous setup is still active, select **Mount moved · clear old alignment**.
+CookAlong archives the old calibration instead of deleting it, marks alignment as
+not ready, and clears the physical checklist so an outdated profile cannot look
+ready by accident.
+
+Return to **Calibrate**, choose **Calibrate the cameras**, select an **Alignment
+profile**, then select **Align thermal image**:
 
 - **Pan surface** (recommended for cooking assistants) maps nine positions at
   the height of a warm, empty pan. Move the pan through the prompted 3×3 grid,
@@ -232,6 +268,81 @@ cd ~/CookAlong
 Replace the example ROI. The detector refreshes `/tmp/boil-preview.jpg` and
 appends state changes to `boil-events.csv`. Motion, steam, exposure changes,
 stirring, and camera vibration can all cause false detections.
+
+## Chef assistant and iPhone voice
+
+### New Chef view
+
+Open `http://<Pi-address>:8095/chef/` for the new single-page Chef experience.
+Its RGB, thermal, and calibrated overlay views use the Pi feeds. **Talk to the chef**
+generates a QR code for the phone page. Connect the phone to the same Wi-Fi or
+hotspot, then scan the code with its camera. The address is also shown for
+copying or typing. The prior Chef view is at
+`/chef.html`; the original CookAlong interface remains at `/` as a fallback.
+The phone page also fits in one screen; longer conversations scroll within the
+conversation area.
+
+The phone page shows the current stove camera and lets you ask questions. Each
+question sends a fresh camera frame and the current thermal summary to the
+configured cloud chef; the camera image is not streamed continuously to the
+cloud. The answer is spoken on the phone when browser speech is available. The
+heat value is the hottest visible thermal pixel, not a food or pan temperature.
+
+On an iPhone using the Pi's plain HTTP hotspot address, browser microphone
+access may be unavailable. Tap **Talk to the chef** on the phone page, use the
+iPhone keyboard microphone to dictate into the question field, then send. For
+hands-free questions, the phone page also shows Siri Shortcut setup steps. Use
+the new `/api/chef/studio/ask` URL in that shortcut so each answer includes the
+latest stove frame and heat summary without needing the classic Cook Mode open.
+
+
+Cook Mode now has **Ask about this cook**. It retrieves relevant steps from the
+built-in flows and saved recipes, then combines them with the current step,
+calibrated thermal trend, and a fresh OV5647 frame when a cloud model is
+configured. This is retrieval over recipe text; it does not train a model on
+cooking runs. The frame is sent to the cloud only when someone asks a question.
+Answers fall back to local recipe guidance if the key or connection is missing.
+An ETA is spoken only when a current, calibrated heat signal supports it.
+
+Set up the model on the Pi:
+
+```bash
+cd ~/CookAlong
+cp .chef.env.example .chef.env
+chmod 600 .chef.env
+# Edit .chef.env and set OPENAI_API_KEY to your API key.
+./scripts/activate_chef.sh
+```
+
+The activation script adds a small systemd override and restarts CookAlong; it
+does not reinstall packages over the hotspot. The service reads `.chef.env` at
+startup. The file is ignored by Git. You can change `COOKALONG_CHEF_MODEL` to
+another vision-capable Responses model.
+The web page never receives the key. Chef requests send the question, selected
+recipe excerpts, current cook state, and one camera image to the cloud API;
+Responses storage is disabled for these requests.
+
+For voice on the iPhone while using the current HTTP hotspot page, create a
+shortcut named **Ask CookAlong** with these actions in order:
+
+1. **Dictate Text** to capture the question.
+2. **Get Contents of URL** at `http://172.20.10.7:8095/api/chef/ask`; set the
+   method to **POST**, the request body to **JSON**, and the `question` field to
+   the dictated text variable.
+3. **Get Dictionary Value** for the `answer` key from the response.
+4. **Speak Text** using that value.
+
+Say “Hey Siri, Ask CookAlong” to run it. Keep Cook Mode open so it can send the
+current recipe step to the Pi; if the browser stops updating, the assistant
+labels the step as last reported and withholds stale heat estimates. The
+explicit commands “go to the next step” and “go back” change the open Cook Mode
+flow; “what's next?” only asks a question. The page must stay open for commands
+to take effect.
+
+The browser's microphone button appears only when a secure browser context
+supports speech recognition. On the hotspot's plain HTTP URL, use the iPhone
+shortcut for voice. CookAlong also speaks automatic ready cues from the web
+page when sound cues are enabled and the page is active.
 
 ## Local data
 
