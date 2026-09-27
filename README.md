@@ -306,21 +306,26 @@ An ETA is spoken only when a current, calibrated heat signal supports it.
 
 Set up Gemini through the Google Cloud project behind your Firebase project. The
 project must be on the Blaze plan with a linked Cloud Billing account. Enable the
-Vertex AI API for that project and give the Pi's service account the **Vertex AI
-User** role. Store its JSON credential file as `.chef-credentials.json` in the
-repository, or set up Application Default Credentials on the Pi. Keep that file
-private and never put credentials in the browser or Git.
+Vertex AI API for that project. On the Pi, use Google Cloud Application Default
+Credentials (ADC) for the Google account that can access the project. That account
+needs the **Vertex AI User** role. Use `gcloud auth application-default login
+--no-launch-browser` to authorize from another device's browser, then keep the
+resulting credential file private. Google currently restricts new Gemini access
+from service accounts, so ADC with your Google user account is the recommended
+setup for this Pi. Install the Google Cloud CLI if it is not already present;
+its ARM build is available in Google's installation guide. On the CookAlong Pi,
+the CLI is installed at `~/google-cloud-sdk/bin/gcloud`.
 
 Set up the model on the Pi:
 
 ```bash
 cd ~/CookAlong
-cp .chef.env.example .chef.env
+test -f .chef.env || cp .chef.env.example .chef.env
 chmod 600 .chef.env
-# Edit .chef.env: set GOOGLE_CLOUD_PROJECT to the Firebase project ID.
-# If using a service account file, set GOOGLE_APPLICATION_CREDENTIALS
-# to its full path, such as /home/pi/CookAlong/.chef-credentials.json.
-# If you created .chef-credentials.json, run: chmod 600 .chef-credentials.json
+# Confirm .chef.env has GOOGLE_CLOUD_PROJECT=cookalong-97a0a.
+# Leave GOOGLE_APPLICATION_CREDENTIALS empty when using gcloud ADC.
+~/google-cloud-sdk/bin/gcloud auth application-default login --no-launch-browser
+~/google-cloud-sdk/bin/gcloud auth application-default set-quota-project cookalong-97a0a
 ./.venv/bin/pip install -r requirements.txt
 ./scripts/activate_chef.sh
 ```
