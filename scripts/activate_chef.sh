@@ -6,7 +6,7 @@ CONFIG="$REPO_DIR/.chef.env"
 DROP_IN="/etc/systemd/system/cookalong.service.d/chef.conf"
 
 if [[ ! -f "$CONFIG" ]]; then
-    echo "Create $CONFIG from .chef.env.example and add OPENAI_API_KEY first." >&2
+    echo "Create $CONFIG from .chef.env.example and set GOOGLE_CLOUD_PROJECT first." >&2
     exit 1
 fi
 if [[ "$REPO_DIR" =~ [[:space:]] ]]; then
@@ -14,8 +14,12 @@ if [[ "$REPO_DIR" =~ [[:space:]] ]]; then
     exit 1
 fi
 chmod 600 "$CONFIG"
-if ! grep -Eq '^OPENAI_API_KEY=[^[:space:]]+' "$CONFIG"; then
-    echo "Set OPENAI_API_KEY in $CONFIG before activating the cloud chef." >&2
+if ! grep -Eq '^GOOGLE_CLOUD_PROJECT=[^[:space:]]+' "$CONFIG"; then
+    echo "Set GOOGLE_CLOUD_PROJECT in $CONFIG before activating the cloud chef." >&2
+    exit 1
+fi
+if ! "$REPO_DIR/.venv/bin/python" -c 'from google import genai' 2>/dev/null; then
+    echo "Install the updated requirements in .venv before activating the cloud chef." >&2
     exit 1
 fi
 

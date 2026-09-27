@@ -71,21 +71,17 @@ async function ask(question) {
     const data = await response.json();
     pending.textContent = data.answer;
     const cloudNotes = {
-      http_401: 'Cloud chef rejected the API key',
-      http_403: 'Cloud chef denied access',
-      http_429: 'Cloud chef rate or account limit',
-      credit_balance_exhausted: 'OpenAI API credits exhausted',
-      organization_spend_limit_exceeded: 'OpenAI organization spend limit reached',
-      project_spend_limit_exceeded: 'OpenAI project spend limit reached',
-      organization_usage_limit_exceeded: 'OpenAI organization usage limit reached',
-      rate_limit_exceeded: 'OpenAI API rate limit reached',
-      slow_down: 'OpenAI API is temporarily rate-limiting requests',
-      connection: 'Pi could not reach the cloud chef',
+      http_401: 'Google Cloud credentials needed',
+      http_403: 'Check project billing, Vertex AI API, and access',
+      http_429: 'Gemini project quota or rate limit',
+      credentials: 'Google Cloud credentials needed',
+      sdk_missing: 'Gemini SDK needs installing on the Pi',
+      connection: 'Pi could not reach Gemini',
     };
     const note = data.camera_used ? 'Used a fresh stove image and available heat data'
       : data.cloud_error ? (cloudNotes[data.cloud_error] || `Cloud chef request failed: ${data.cloud_error}`)
       : data.mode === 'cloud-text' ? 'Camera unavailable · answered with text context'
-      : 'Local guidance · Chef key unavailable';
+      : 'Local guidance · Gemini project not configured';
     const small = document.createElement('small'); small.textContent = note; pending.append(small);
     history.push({role:'user',text:question},{role:'assistant',text:data.answer});
     if (history.length > 12) history.splice(0,history.length-12);

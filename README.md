@@ -301,8 +301,15 @@ built-in flows and saved recipes, then combines them with the current step,
 calibrated thermal trend, and a fresh OV5647 frame when a cloud model is
 configured. This is retrieval over recipe text; it does not train a model on
 cooking runs. The frame is sent to the cloud only when someone asks a question.
-Answers fall back to local recipe guidance if the key or connection is missing.
+Answers fall back to local recipe guidance if the project or connection is missing.
 An ETA is spoken only when a current, calibrated heat signal supports it.
+
+Set up Gemini through the Google Cloud project behind your Firebase project. The
+project must be on the Blaze plan with a linked Cloud Billing account. Enable the
+Vertex AI API for that project and give the Pi's service account the **Vertex AI
+User** role. Store its JSON credential file as `.chef-credentials.json` in the
+repository, or set up Application Default Credentials on the Pi. Keep that file
+private and never put credentials in the browser or Git.
 
 Set up the model on the Pi:
 
@@ -310,23 +317,25 @@ Set up the model on the Pi:
 cd ~/CookAlong
 cp .chef.env.example .chef.env
 chmod 600 .chef.env
-# Edit .chef.env and set OPENAI_API_KEY to your API key.
+# Edit .chef.env: set GOOGLE_CLOUD_PROJECT to the Firebase project ID.
+# If using a service account file, set GOOGLE_APPLICATION_CREDENTIALS
+# to its full path, such as /home/pi/CookAlong/.chef-credentials.json.
+# If you created .chef-credentials.json, run: chmod 600 .chef-credentials.json
+./.venv/bin/pip install -r requirements.txt
 ./scripts/activate_chef.sh
 ```
 
 The activation script adds a small systemd override and restarts CookAlong; it
 does not reinstall packages over the hotspot. The service reads `.chef.env` at
-startup. The file is ignored by Git. You can change `COOKALONG_CHEF_MODEL` to
-another vision-capable Responses model.
-The web page never receives the key. Chef requests send the question, selected
-recipe excerpts, current cook state, and one camera image to the cloud API;
-Responses storage is disabled for these requests.
-If a vision request fails, the phone page now shows whether the server has no
-key, cannot reach the cloud, or receives an HTTP error from the API. CookAlong
-also reads its local `.chef.env` file if the service environment omits the key.
-For HTTP 429 responses, the phone page distinguishes exhausted API credits,
-organization or project spend limits, organization usage limits, and temporary
-rate limits when the API supplies an error code.
+startup. Both local configuration and the suggested credential filename are
+ignored by Git. You can change `COOKALONG_CHEF_MODEL` to another vision-capable
+Gemini model available in your project. The web page never receives the Google
+credentials. Chef requests send the question, selected recipe excerpts, current
+cook state, and one camera image to Gemini through Vertex AI. If a vision request
+fails, the phone page reports missing credentials, project access, quota, or
+connection problems. CookAlong also reads its local `.chef.env` file if the
+service environment omits these settings. Charges appear under this project's
+Cloud Billing account and in the Firebase Usage and Billing dashboard.
 
 For voice on the iPhone while using the current HTTP hotspot page, create a
 shortcut named **Ask CookAlong** with these actions in order:

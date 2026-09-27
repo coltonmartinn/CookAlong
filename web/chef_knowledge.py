@@ -102,7 +102,7 @@ def grounded_answer(question: str, context: dict[str, object], passages: list[di
     if re.search(r"\b(current|now|doing|which step)\b", normalized) and current:
         return f"Current step: {current}"
     if re.search(r"\b(see|look|camera|visible)\b", normalized):
-        return "I have a camera feed, but the cloud chef is not connected in this server session. Check the Chef API key on the Pi."
+        return "I have a camera feed, but Gemini is not connected yet. Set the Firebase project ID and Google Cloud credentials on the Pi."
     if passages:
         first = passages[0]
         return f"{first['title']}, step {first['step']}: {first['text']}"

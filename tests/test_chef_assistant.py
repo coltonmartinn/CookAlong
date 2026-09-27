@@ -1,11 +1,12 @@
-"""Checks for recipe retrieval, live-signal handling, and cloud request shape."""
+"""Checks for recipe retrieval, live-signal handling, and Gemini requests."""
 
 import io
 import json
 import os
+import sys
 import tempfile
+import types
 import unittest
-import urllib.error
 from pathlib import Path
 from unittest.mock import patch
 
@@ -15,14 +16,14 @@ from web.server import Handler
 
 
 class ChefAssistantTests(unittest.TestCase):
-    def test_local_chef_file_supplies_key_when_service_environment_omits_it(self):
+    def test_local_chef_file_supplies_project_when_service_environment_omits_it(self):
         with tempfile.TemporaryDirectory() as directory:
             config = Path(directory) / ".chef.env"
-            config.write_text("OPENAI_API_KEY=test-key\nCOOKALONG_CHEF_MODEL=gpt-4.1-mini\n")
+            config.write_text("GOOGLE_CLOUD_PROJECT=test-project\nCOOKALONG_CHEF_MODEL=gemini-2.5-flash\n")
             with patch("web.chef_assistant.CHEF_ENV_PATH", config), patch.dict(os.environ, {}, clear=True):
-                self.assertEqual(_chef_setting("OPENAI_API_KEY"), "test-key")
-                os.environ["OPENAI_API_KEY"] = ""
-                self.assertEqual(_chef_setting("OPENAI_API_KEY"), "")
+                self.assertEqual(_chef_setting("GOOGLE_CLOUD_PROJECT"), "test-project")
+                os.environ["GOOGLE_CLOUD_PROJECT"] = ""
+                self.assertEqual(_chef_setting("GOOGLE_CLOUD_PROJECT"), "")
 
     def test_retrieves_saved_recipe_step(self):
         saved = [{"id": "my-pasta", "name": "Lemon pasta", "instructions": ["Boil salted water", "Add lemon zest after draining"]}]
@@ -31,7 +32,7 @@ class ChefAssistantTests(unittest.TestCase):
 
     def test_eta_requires_healthy_sensor(self):
         context = {"recipe_id": "water", "current_step": "Heat water", "eta_seconds": 180, "signal_reliable": True}
-        with patch.dict(os.environ, {"OPENAI_API_KEY": ""}):
+        with patch.dict(os.environ, {"GOOGLE_CLOUD_PROJECT": ""}):
             answer = ask("How long until the water is ready?", context, [], False, None)
         self.assertIn("don't have a reliable time estimate", answer["answer"])
         self.assertEqual(answer["mode"], "local-retrieval")
@@ -72,46 +73,72 @@ class ChefAssistantTests(unittest.TestCase):
         self.assertEqual(replies[0][0], 200)
         self.assertEqual(queue.drain(), ["next"])
 
-    def test_cloud_request_includes_frame_and_disables_storage(self):
-        captured = {}
+    @staticmethod
+    def _fake_gemini_modules(reply="Stir the pasta now.", error=None, captured=None):
+        captured = captured if captured is not None else {}
 
-        class FakeResponse(io.BytesIO):
+        class APIError(Exception):
+            def __init__(self, code):
+                self.code = code
+
+        class Client:
+            def __init__(self, **kwargs):
+                captured["client"] = kwargs
+                self.models = self
+
             def __enter__(self):
                 return self
 
             def __exit__(self, *_):
                 return False
 
-        def fake_open(request, timeout):
-            captured.update(json.loads(request.data))
-            self.assertEqual(timeout, 25)
-            return FakeResponse(json.dumps({"output": [{"type": "message", "content": [{"type": "output_text", "text": "Stir the pasta now."}]}]}).encode())
+            def generate_content(self, **kwargs):
+                captured["request"] = kwargs
+                if error is not None:
+                    raise APIError(error)
+                return types.SimpleNamespace(text=reply)
 
-        with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}), patch("web.chef_assistant.urllib.request.urlopen", fake_open):
+        gemini_types = types.SimpleNamespace(
+            Part=types.SimpleNamespace(from_bytes=lambda **kwargs: kwargs),
+            HttpOptions=lambda **kwargs: kwargs,
+            GenerateContentConfig=lambda **kwargs: kwargs,
+            ThinkingConfig=lambda **kwargs: kwargs,
+        )
+        genai = types.ModuleType("google.genai")
+        genai.Client = Client
+        genai.errors = types.SimpleNamespace(APIError=APIError)
+        genai.types = gemini_types
+        google = types.ModuleType("google")
+        google.genai = genai
+        return {"google": google, "google.genai": genai}
+
+    def test_cloud_request_includes_frame_and_uses_firebase_project(self):
+        captured = {}
+        with patch.dict(os.environ, {"GOOGLE_CLOUD_PROJECT": "test-project", "GOOGLE_APPLICATION_CREDENTIALS": "", "COOKALONG_CHEF_MODEL": "gemini-2.5-flash"}), \
+             patch.dict(sys.modules, self._fake_gemini_modules(captured=captured)):
             result = ask("What next?", {"recipe_id": "pasta", "current_step": "Boil", "next_step": "Stir pasta"}, [], True, b"jpeg")
         self.assertEqual(result["answer"], "Stir the pasta now.")
         self.assertEqual(result["mode"], "cloud-vision")
-        self.assertIs(captured["store"], False)
-        self.assertEqual(captured["input"][0]["content"][1]["type"], "input_image")
+        self.assertEqual(captured["client"]["project"], "test-project")
+        self.assertTrue(captured["client"]["vertexai"])
+        self.assertEqual(captured["request"]["contents"][1], {"data": b"jpeg", "mime_type": "image/jpeg"})
+        self.assertEqual(captured["request"]["model"], "gemini-2.5-flash")
 
     def test_cloud_auth_error_explains_why_camera_cannot_be_described(self):
-        failure = urllib.error.HTTPError("https://api.openai.com/v1/responses", 401, "Unauthorized", {}, None)
-        with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}), \
-             patch("web.chef_assistant.urllib.request.urlopen", side_effect=failure):
+        with patch.dict(os.environ, {"GOOGLE_CLOUD_PROJECT": "test-project", "GOOGLE_APPLICATION_CREDENTIALS": ""}), \
+             patch.dict(sys.modules, self._fake_gemini_modules(error=401)):
             result = ask("What do you see?", {}, [], False, b"jpeg")
         self.assertEqual(result["mode"], "local-fallback")
         self.assertEqual(result["cloud_error"], "http_401")
-        self.assertIn("rejected its API key", result["answer"])
+        self.assertIn("credentials", result["answer"])
 
-    def test_cloud_limit_error_distinguishes_empty_credits_from_rate_limit(self):
-        for code, expected in (("credit_balance_exhausted", "credit balance is empty"), ("slow_down", "rate-limited")):
+    def test_cloud_access_and_quota_errors_are_actionable(self):
+        for code, expected in ((403, "Cloud Billing"), (429, "quota or rate limit")):
             with self.subTest(code=code):
-                body = io.BytesIO(json.dumps({"error": {"type": "insufficient_quota", "code": code}}).encode())
-                failure = urllib.error.HTTPError("https://api.openai.com/v1/responses", 429, "Too Many Requests", {}, body)
-                with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}), \
-                     patch("web.chef_assistant.urllib.request.urlopen", side_effect=failure):
+                with patch.dict(os.environ, {"GOOGLE_CLOUD_PROJECT": "test-project", "GOOGLE_APPLICATION_CREDENTIALS": ""}), \
+                     patch.dict(sys.modules, self._fake_gemini_modules(error=code)):
                     result = ask("What do you see?", {}, [], False, b"jpeg")
-                self.assertEqual(result["cloud_error"], code)
+                self.assertEqual(result["cloud_error"], f"http_{code}")
                 self.assertIn(expected, result["answer"])
 
     def test_studio_question_uses_current_stove_frame_and_thermal_snapshot(self):

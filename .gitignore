@@ -4,6 +4,7 @@ __pycache__/
 # The project owns its Python environment.
 .venv/
 .chef.env
+.chef-credentials.json
 
 # Locally collected cooking data and generated analysis artifacts.
 runs/
