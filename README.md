@@ -321,6 +321,9 @@ another vision-capable Responses model.
 The web page never receives the key. Chef requests send the question, selected
 recipe excerpts, current cook state, and one camera image to the cloud API;
 Responses storage is disabled for these requests.
+If a vision request fails, the phone page now shows whether the server has no
+key, cannot reach the cloud, or receives an HTTP error from the API. CookAlong
+also reads its local `.chef.env` file if the service environment omits the key.
 
 For voice on the iPhone while using the current HTTP hotspot page, create a
 shortcut named **Ask CookAlong** with these actions in order:

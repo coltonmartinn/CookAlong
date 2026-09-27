@@ -3,15 +3,27 @@
 import io
 import json
 import os
+import tempfile
 import unittest
+import urllib.error
+from pathlib import Path
 from unittest.mock import patch
 
-from web.chef_assistant import ChefActionQueue, ChefContextStore, ask, voice_action
+from web.chef_assistant import ChefActionQueue, ChefContextStore, _chef_setting, ask, voice_action
 from web.chef_knowledge import recipe_documents, retrieve
 from web.server import Handler
 
 
 class ChefAssistantTests(unittest.TestCase):
+    def test_local_chef_file_supplies_key_when_service_environment_omits_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Path(directory) / ".chef.env"
+            config.write_text("OPENAI_API_KEY=test-key\nCOOKALONG_CHEF_MODEL=gpt-4.1-mini\n")
+            with patch("web.chef_assistant.CHEF_ENV_PATH", config), patch.dict(os.environ, {}, clear=True):
+                self.assertEqual(_chef_setting("OPENAI_API_KEY"), "test-key")
+                os.environ["OPENAI_API_KEY"] = ""
+                self.assertEqual(_chef_setting("OPENAI_API_KEY"), "")
+
     def test_retrieves_saved_recipe_step(self):
         saved = [{"id": "my-pasta", "name": "Lemon pasta", "instructions": ["Boil salted water", "Add lemon zest after draining"]}]
         found = retrieve("When do I add lemon zest?", recipe_documents(saved), "my-pasta")
@@ -81,6 +93,15 @@ class ChefAssistantTests(unittest.TestCase):
         self.assertEqual(result["mode"], "cloud-vision")
         self.assertIs(captured["store"], False)
         self.assertEqual(captured["input"][0]["content"][1]["type"], "input_image")
+
+    def test_cloud_auth_error_explains_why_camera_cannot_be_described(self):
+        failure = urllib.error.HTTPError("https://api.openai.com/v1/responses", 401, "Unauthorized", {}, None)
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}), \
+             patch("web.chef_assistant.urllib.request.urlopen", side_effect=failure):
+            result = ask("What do you see?", {}, [], False, b"jpeg")
+        self.assertEqual(result["mode"], "local-fallback")
+        self.assertEqual(result["cloud_error"], "http_401")
+        self.assertIn("rejected its API key", result["answer"])
 
     def test_studio_question_uses_current_stove_frame_and_thermal_snapshot(self):
         from web import server

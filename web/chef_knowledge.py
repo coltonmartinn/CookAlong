@@ -102,7 +102,7 @@ def grounded_answer(question: str, context: dict[str, object], passages: list[di
     if re.search(r"\b(current|now|doing|which step)\b", normalized) and current:
         return f"Current step: {current}"
     if re.search(r"\b(see|look|camera|visible)\b", normalized):
-        return "The camera feed is available, but visual interpretation needs a configured vision model. I can still use the live heat reading and recipe steps."
+        return "I have a camera feed, but the cloud chef is not connected in this server session. Check the Chef API key on the Pi."
     if passages:
         first = passages[0]
         return f"{first['title']}, step {first['step']}: {first['text']}"

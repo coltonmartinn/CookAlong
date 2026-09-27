@@ -70,7 +70,16 @@ async function ask(question) {
     if (!response.ok) throw new Error('The chef could not answer right now.');
     const data = await response.json();
     pending.textContent = data.answer;
-    const note = data.camera_used ? 'Used a fresh stove image and available heat data' : data.mode === 'cloud-text' ? 'Camera unavailable · answered with text context' : 'Local guidance · cloud chef unavailable';
+    const cloudNotes = {
+      http_401: 'Cloud chef rejected the API key',
+      http_403: 'Cloud chef denied access',
+      http_429: 'Cloud chef rate or account limit',
+      connection: 'Pi could not reach the cloud chef',
+    };
+    const note = data.camera_used ? 'Used a fresh stove image and available heat data'
+      : data.cloud_error ? (cloudNotes[data.cloud_error] || `Cloud chef request failed: ${data.cloud_error}`)
+      : data.mode === 'cloud-text' ? 'Camera unavailable · answered with text context'
+      : 'Local guidance · Chef key unavailable';
     const small = document.createElement('small'); small.textContent = note; pending.append(small);
     history.push({role:'user',text:question},{role:'assistant',text:data.answer});
     if (history.length > 12) history.splice(0,history.length-12);
