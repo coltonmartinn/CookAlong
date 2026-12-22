@@ -1,0 +1,7 @@
+{
+  "note": "Illustrative timings only. Replace with reviewed real footage and captions.",
+  "segments": [
+    {"input": "media/source/cooking.mp4", "start": 0, "end": 8, "caption": "CookAlong combines RGB video and thermal sensing on a Raspberry Pi."},
+    {"input": "media/source/cooking.mp4", "start": 30, "end": 90, "speed": 6, "caption": "A water-heating session, accelerated. Thermal values describe visible surfaces."}
+  ]
+}

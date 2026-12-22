@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F4F0E7">
+  <title>CookAlong — your AI sous chef</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600&family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=5">
+  <script defer src="app.js?v=2"></script>
+</head>
+<body>
+  <div class="page-shell">
+    <header class="site-header">
+      <a class="brand" href="/chef/" aria-label="CookAlong home">
+        <svg viewBox="0 0 38 38" fill="none" aria-hidden="true"><path d="M7 16h24v5c0 7-5 12-12 12S7 28 7 21v-5Z"/><path d="M4 16h30M31 19h4M11 12c-2-2-2-4 0-6M19 12c-2-2-2-4 0-6M27 12c-2-2-2-4 0-6"/></svg>
+        <span>CookAlong</span>
+      </a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="#how-it-works">How it works</a>
+        <a href="#about">About</a>
+        <a href="/#settings">Contact</a>
+      </nav>
+    </header>
+
+    <main class="landing-grid">
+      <aside id="how-it-works" class="story story-left" aria-label="How CookAlong works">
+        <div class="story-block">
+          <p class="story-label">01 / WATCH</p>
+          <h2>The kitchen,<br>seen.</h2>
+          <p>Point the camera at your stove. See the live view and ask the chef about a fresh camera image.</p>
+        </div>
+        <div class="story-block">
+          <p class="story-label">02 / SENSE</p>
+          <p>Color and thermal vision together, so it knows when the pan is ready.</p>
+        </div>
+      </aside>
+
+      <div class="centerpiece">
+        <section class="camera-view" aria-label="Live camera view">
+          <video id="cameraVideo" class="feed" autoplay muted playsinline hidden></video>
+          <img id="cameraImage" class="feed" alt="Live stove camera" hidden>
+          <canvas id="thermalCanvas" class="feed" role="img" aria-label="Live thermal camera" hidden></canvas>
+          <div id="cameraPlaceholder" class="camera-placeholder">
+            <svg viewBox="0 0 52 52" fill="none" aria-hidden="true"><rect x="6" y="12" width="40" height="30" rx="5"/><circle cx="26" cy="27" r="9"/><path d="M16 12l3-5h14l3 5"/></svg>
+            <span id="placeholderLabel">CAMERA FEED</span>
+          </div>
+          <div class="live-pill"><span class="live-dot"></span> LIVE</div>
+          <div class="mode-switch" role="group" aria-label="Camera mode">
+            <button id="rgbButton" type="button" aria-pressed="true">RGB</button>
+            <button id="thermalButton" type="button" aria-pressed="false">Thermal</button>
+            <button id="overlayButton" type="button" aria-pressed="false">Overlay</button>
+          </div>
+          <span class="corner top-left" aria-hidden="true"></span><span class="corner top-right" aria-hidden="true"></span>
+          <span class="corner bottom-left" aria-hidden="true"></span><span class="corner bottom-right" aria-hidden="true"></span>
+          <p id="cameraStatus" class="camera-status" role="status">LIVE STOVE VIEW</p>
+        </section>
+        <button id="talkButton" class="talk-button" type="button" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></svg>
+          <span id="talkLabel">Talk to the chef</span>
+        </button>
+      </div>
+
+      <aside id="about" class="story story-right" aria-label="About CookAlong">
+        <div class="story-block">
+          <p class="story-label">03 / ASK</p>
+          <h2>Ask anything,<br>mid-stir.</h2>
+          <p>Hands full? Just talk. Timing, heat, swaps, and what to do next.</p>
+        </div>
+        <div class="story-block">
+          <p class="story-label">04 / COOK</p>
+          <p>No screens to tap with messy hands. Just you, the stove, and a chef at your shoulder.</p>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="site-footer"><span>© 2026 CookAlong</span><span>YOUR AI SOUS CHEF</span></footer>
+  </div>
+
+  <dialog id="phoneDialog" class="phone-dialog" aria-labelledby="phoneDialogTitle">
+    <button id="closePhoneDialog" class="dialog-close" type="button" aria-label="Close phone connection">×</button>
+    <p class="dialog-kicker">COOK TOGETHER</p>
+    <h2 id="phoneDialogTitle">Bring the chef to your phone.</h2>
+    <p>Join the same Wi-Fi or hotspot as CookAlong, then scan this code to ask about your stove by voice.</p>
+    <div id="qrCard" class="qr-card" hidden><img id="phoneQr" width="204" height="204" alt="QR code to open CookAlong on your phone"><span>SCAN WITH YOUR PHONE</span></div>
+    <div class="phone-link"><code id="phoneUrl">Finding your phone link…</code><button id="copyPhoneUrl" type="button">Copy</button></div>
+    <p id="phoneHint" class="phone-hint">The phone page shows the stove and lets you speak or dictate questions.</p>
+  </dialog>
+</body>
+</html>

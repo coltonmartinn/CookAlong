@@ -65,6 +65,7 @@ run_root env DEBIAN_FRONTEND=noninteractive apt-get install -y \
     lsof \
     python3 \
     python3-dev \
+    python3-picamera2 \
     python3-venv \
     v4l-utils
 

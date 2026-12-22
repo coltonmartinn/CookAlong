@@ -12,9 +12,10 @@ class ThermalSource:
     WIDTH = 32
     HEIGHT = 24
 
-    def __init__(self, sensor_factory: Callable[[], object] | None = None, refresh_hz: int = 4):
+    def __init__(self, sensor_factory: Callable[[], object] | None = None, refresh_hz: int = 8):
         self._sensor_factory = sensor_factory or self._make_sensor
-        self._refresh_hz = refresh_hz
+        self._requested_refresh_hz = refresh_hz
+        self._active_refresh_hz = refresh_hz
         self._lock = threading.Lock()
         self._frame: list[float] | None = None
         self._captured_at: float | None = None
@@ -46,6 +47,8 @@ class ThermalSource:
             "healthy": healthy,
             "width": self.WIDTH,
             "height": self.HEIGHT,
+            "refresh_hz": self._active_refresh_hz,
+            "requested_refresh_hz": self._requested_refresh_hz,
             "last_frame_age_seconds": round(age, 2) if age is not None else None,
             "captured_at_unix": captured_at,
             "error": error,
@@ -72,7 +75,7 @@ class ThermalSource:
             8: adafruit_mlx90640.RefreshRate.REFRESH_8_HZ,
             16: adafruit_mlx90640.RefreshRate.REFRESH_16_HZ,
         }
-        sensor.refresh_rate = refresh_rates.get(self._refresh_hz, adafruit_mlx90640.RefreshRate.REFRESH_4_HZ)
+        sensor.refresh_rate = refresh_rates.get(self._active_refresh_hz, adafruit_mlx90640.RefreshRate.REFRESH_4_HZ)
         return sensor
 
     def _run(self) -> None:
@@ -90,7 +93,14 @@ class ThermalSource:
                     self._captured_at = time.time()
                     self._error = None
             except Exception as exc:
+                failed_rate = self._active_refresh_hz
+                if self._active_refresh_hz > 4:
+                    self._active_refresh_hz = 4
+                fallback = self._active_refresh_hz != failed_rate
                 with self._lock:
-                    self._error = f"{type(exc).__name__}: {exc}"
+                    self._error = (
+                        f"{type(exc).__name__}: {exc}"
+                        f"{f'; {failed_rate} Hz failed, retrying at {self._active_refresh_hz} Hz' if fallback else ''}"
+                    )
                 sensor = None
-                self._stop.wait(1)
+                self._stop.wait(.25 if fallback else 1)

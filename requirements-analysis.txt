@@ -1,0 +1,2 @@
+# Portable analysis and plotting; no camera or I2C dependencies.
+matplotlib==3.11.0

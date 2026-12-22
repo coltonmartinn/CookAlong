@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="CookAlong: a Raspberry Pi cooking assistant combining RGB video, thermal sensing, camera alignment, and guided cooking.">
+<title>CookAlong · explore the engineering</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101c17;color:#edf1e7}
+body{max-width:1100px;margin:0 auto;padding:48px 24px}a{color:#cee99c}small,.eyebrow{color:#bbd2bf;letter-spacing:.12em;text-transform:uppercase}h1{font-size:clamp(40px,7vw,76px);line-height:1.05;max-width:850px;margin:18px 0}p{line-height:1.7;max-width:780px;color:#cad4ca}video{width:100%;border-radius:16px;background:#07100c;border:1px solid #3f5147}.panel{margin:28px 0;padding:24px;border:1px solid #3f5147;border-radius:16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px}h2{font-size:22px}img{width:100%;height:auto;border-radius:12px}footer{padding-top:36px;color:#a9b9ad}[hidden]{display:none!important}
+button{font:inherit;background:#cee99c;color:#14251b;border:0;border-radius:8px;padding:10px 18px;min-height:44px;cursor:pointer}input[type=range]{width:100%;min-height:44px;accent-color:#cee99c}dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:18px}dt{color:#bbd2bf;font-size:13px}dd{margin:5px 0;font-size:24px}#trace{width:100%;height:auto;background:#17281e;border-radius:8px}output{font-variant-numeric:tabular-nums}.shot-grid{display:grid;grid-template-columns:2fr 1fr;gap:20px;align-items:start}.shot-grid img{border:1px solid #3f5147}.shot-grid figcaption{color:#bbd2bf;font-size:14px;line-height:1.6}figure{margin:0}@media(max-width:650px){.shot-grid{grid-template-columns:1fr}.mobile-shot{max-width:320px}}
+</style>
+<header><a href="https://github.com/coltonmartinn/CookAlong">CookAlong / GitHub ↗</a></header>
+<main>
+<p class="eyebrow">Raspberry Pi · RGB + thermal · experimental alpha</p>
+<h1>A closer look at<br>what’s cooking.</h1>
+<p>A local cooking assistant that brings two camera views, geometric alignment, guided steps, and paired sensor recording into one browser.</p>
+<section aria-labelledby="video-heading"><h2 id="video-heading">Recorded water-heating demonstration</h2>
+<p class="panel">About 66 seconds: real sensor footage, labeled UI/Chef stills, and post-run analysis. Playback acceleration is labeled; source audio is omitted. Exact parts and build photos are pending.</p>
+<video id="demo" controls playsinline preload="metadata" poster="../assets/demo-poster.jpg" aria-label="Captioned recording of the real CookAlong hardware">
+<source src="../assets/demo.mp4" type="video/mp4">
+<track kind="captions" label="English annotations" srclang="en" src="../assets/demo.vtt">
+Your browser cannot play this video. <a href="../assets/demo.mp4">Download the MP4.</a>
+</video>
+<p>This page uses included static assets and numeric data. It does not connect to a stove or cloud account.</p>
+</section>
+<section aria-labelledby="explorer-heading" class="panel"><small>Explore without the hardware</small><h2 id="explorer-heading">Scrub through a real heating experiment</h2>
+<p>Inspect 2,184 records from the July 14 experiment. These are saved thermal region features and operator annotations. This is a numeric explorer; it does not replay camera footage or predict cooking stages.</p>
+<p id="replayStatus" role="status">Loading the included numeric export…</p>
+<div id="explorer" hidden>
+<svg id="trace" viewBox="0 0 1000 260" role="img" aria-label="Thermal region median across the full recorded session; the vertical cursor follows the selected sample."><text x="25" y="25" fill="#bbd2bf" font-size="14">Region median · surface estimate (°C)</text><g id="axis"></g><path id="tracePath" fill="none" stroke="#cee99c" stroke-width="2"/><line id="cursor" y1="40" y2="225" stroke="white" stroke-width="2"/><text x="25" y="250" fill="#bbd2bf" font-size="13">0 min</text><text x="915" y="250" fill="#bbd2bf" font-size="13">36.4 min</text></svg>
+<label for="sample">Recorded sample <output id="sampleNumber"></output></label>
+<input id="sample" type="range" min="0" max="0" value="0" step="1">
+<button id="play" type="button" aria-pressed="false">Play at 30×</button>
+<dl><div><dt>Elapsed</dt><dd><output id="elapsed"></output></dd></div><div><dt>Region median</dt><dd><output id="median"></output></dd></div><div><dt>Heating slope</dt><dd><output id="slope"></output></dd></div><div><dt>Operator annotation</dt><dd><output id="annotation"></output></dd></div></dl>
+</div><p>Manual rear-right burner selection. Surface readings are affected by region placement, reflections, and emissivity. Annotations are not automatic detections or independent temperature measurements.</p>
+</section>
+<section><h2>The interface, on real hardware</h2><div class="shot-grid"><figure><img src="../assets/cooking-overlay.png" alt="CookAlong showing an actual thermal overlay and experimental ETA during water heating."><figcaption>Actual app snapshot. The run exposed an early ETA and later framing drift; these are documented below.</figcaption></figure><figure class="mobile-shot"><img src="../assets/chef-phone.png" alt="Phone Chef page displaying an actual Gemini answer to a text question about recognizing a rolling boil."><figcaption>Genuine text question and image-based Gemini response. Actual phone voice footage will be added separately.</figcaption></figure></div></section>
+
+<section><h2>What this run taught us</h2><img src="../assets/boiling-demo-results.png" alt="Actual UI temperature estimates, remaining-time predictions, and automatic stages compared with separately reported operator observations."><p>The ETA and boiling cue were early. RGB framing also drifted during the take, and a late UI screenshot timeout required a raw-recording continuation. Report times are approximate; this is one prototype run, not an accuracy benchmark.</p><p><a href="https://github.com/coltonmartinn/CookAlong/blob/main/examples/boiling-demo/README.md">Data, comparison rule, and limitations ↗</a></p></section>
+<div class="grid">
+<article class="panel"><small>01 / Capture</small><h2>Two views of one cooktop</h2><p>A CSI camera and 32 × 24 MLX90640 thermal sensor share a local Raspberry Pi server.</p></article>
+<article class="panel"><small>02 / Align</small><h2>Make the geometry visible</h2><p>Cooktop and pan profiles account for perspective, with verification metrics and explicit mounting assumptions.</p></article>
+<article class="panel"><small>03 / Evaluate</small><h2>Keep the evidence</h2><p>Paired frames, timestamps, and operator labels support reproducible thermal analysis.</p></article>
+</div>
+<section><h2>A real heating experiment</h2><img src="../assets/heating-timeline.png" alt="Recorded thermal region statistics, heating slope, and operator annotations over a 36-minute water heating session."><p>2,184 recorded pairs. Labels are operator annotations; the graph does not establish detection accuracy or bulk water temperature.</p></section>
+<p><a href="https://github.com/coltonmartinn/CookAlong#build-and-run-on-a-pi">Build instructions ↗</a> · <a href="https://github.com/coltonmartinn/CookAlong/blob/main/docs/architecture.md">Engineering decisions ↗</a></p>
+</main><footer>CookAlong · MIT licensed source · Stay with the stove and independently verify doneness.</footer>
+<script src="heating-run.js"></script>
+<script>
+let replayTimer;
+Promise.resolve(window.COOKALONG_RECORDED_HEATING_RUN).then(data=>{
+ const rows=data.samples, slider=document.querySelector('#sample'), svgNS='http://www.w3.org/2000/svg';
+ if(!rows.length)throw new Error('Numeric export is empty');
+ slider.max=rows.length-1;
+ const duration=rows[rows.length-1][0], low=20, high=85;
+ const x=row=>25+950*row[0]/duration, y=value=>225-185*(value-low)/(high-low);
+ for(const value of [20,40,60,80]){const text=document.createElementNS(svgNS,'text');text.setAttribute('x','25');text.setAttribute('y',y(value)-4);text.setAttribute('fill','#8fae98');text.setAttribute('font-size','12');text.textContent=value+'°C';document.querySelector('#axis').append(text);}
+ document.querySelector('#tracePath').setAttribute('d',rows.map((row,i)=>(i?'L':'M')+x(row).toFixed(2)+','+y(row[1]).toFixed(2)).join(' '));
+ function render(){const row=rows[Number(slider.value)];document.querySelector('#sampleNumber').textContent=(Number(slider.value)+1)+' / '+rows.length;document.querySelector('#elapsed').textContent=Math.floor(row[0]/60)+':'+String(Math.floor(row[0]%60)).padStart(2,'0');document.querySelector('#median').textContent=row[1].toFixed(1)+' °C';document.querySelector('#slope').textContent=row[3].toFixed(1)+' °C/min';document.querySelector('#annotation').textContent=row[4].replaceAll('-',' ');document.querySelector('#cursor').setAttribute('x1',x(row));document.querySelector('#cursor').setAttribute('x2',x(row));}
+ function stop(){clearInterval(replayTimer);replayTimer=null;document.querySelector('#play').textContent='Play at 30×';document.querySelector('#play').setAttribute('aria-pressed','false');}
+ slider.addEventListener('input',()=>{stop();render();});
+ document.querySelector('#play').addEventListener('click',()=>{if(replayTimer){stop();return;}if(Number(slider.value)===rows.length-1)slider.value=0;document.querySelector('#play').textContent='Pause';document.querySelector('#play').setAttribute('aria-pressed','true');let target=rows[Number(slider.value)][0];let previous=performance.now();replayTimer=setInterval(()=>{const now=performance.now();target+=(now-previous)/1000*30;previous=now;while(Number(slider.value)<rows.length-1&&rows[Number(slider.value)+1][0]<=target)slider.value=Number(slider.value)+1;render();if(Number(slider.value)===rows.length-1)stop();},100);});
+ document.querySelector('#explorer').hidden=false;document.querySelector('#replayStatus').textContent='Saved experiment loaded · no hardware or account needed';render();
+}).catch(()=>{document.querySelector('#replayStatus').textContent='The numeric export is missing. Run scripts/plot_example.py to rebuild it.';});
+</script>
+</html>

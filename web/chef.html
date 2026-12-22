@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111815">
+  <title>CookAlong · Chef view</title>
+  <link rel="stylesheet" href="chef.css?v=3">
+  <script defer src="chef-view.js?v=3"></script>
+</head>
+<body class="dashboard">
+  <div class="shell">
+    <header class="masthead">
+      <a class="brand" href="/chef.html"><span class="brand-mark">C</span><span>CookAlong <small>CHEF VIEW</small></span></a>
+      <div class="header-actions"><span id="connectionStatus" class="connection-pill"><i></i> Connecting</span><a class="classic-link" href="/">Classic CookAlong ↗</a></div>
+    </header>
+
+    <main class="view-main">
+      <div class="view-heading"><div><p class="eyebrow">YOUR KITCHEN, LIVE</p><h1>Keep an eye on what’s cooking.</h1><p>Switch views anytime. Ask the chef when you want a second set of eyes.</p></div><span id="frameStatus" class="frame-status" role="status">Starting cameras…</span></div>
+
+      <section class="camera-card" aria-label="Live stovetop view">
+        <div class="camera-toolbar"><div class="view-switch" role="group" aria-label="Camera view"><button type="button" data-view="rgb" aria-pressed="true">RGB camera</button><button type="button" data-view="thermal" aria-pressed="false">Thermal camera</button><button type="button" data-view="overlay" aria-pressed="false">Overlay</button></div><span class="live-badge"><i></i> LIVE VIEW</span></div>
+        <div class="camera-stage"><img id="rgbFrame" alt="Live stove camera" draggable="false"><canvas id="heatFrame" aria-label="Live thermal stove view"></canvas><div id="cameraEmpty" class="camera-empty" hidden><span>Camera view is unavailable right now.</span></div></div>
+        <div class="camera-footer"><span id="viewDescription">Natural color from the kitchen camera</span><span id="thermalReading">Checking heat sensor…</span></div>
+      </section>
+
+      <div class="action-row"><div><p class="eyebrow">HANDS BUSY?</p><h2>Take the chef with you.</h2><p>Connect your phone to ask questions while you cook. Each answer uses a fresh stove image and the latest heat reading.</p></div><button id="talkButton" class="primary-action" type="button">Talk to the chef <span aria-hidden="true">↗</span></button></div>
+    </main>
+  </div>
+
+  <dialog id="connectDialog" class="connect-dialog" aria-labelledby="connectTitle"><form method="dialog"><button class="close-button" aria-label="Close">×</button></form><p class="eyebrow">CONNECT YOUR PHONE</p><h2 id="connectTitle">Scan to talk to the chef.</h2><p>Connect your phone to the same Wi-Fi or hotspot, then scan this code with its camera.</p><div id="qrPanel" class="qr-panel"><img id="phoneQr" alt="QR code for the CookAlong phone page" width="204" height="204"><span>SCAN WITH YOUR PHONE</span></div><div class="link-box"><code id="phoneUrl">Finding your kitchen address…</code><button id="copyPhoneUrl" type="button">Copy</button></div><p id="connectHint" class="hint">You can also type or copy the address above.</p><div class="dialog-actions"><a id="openPhonePage" class="secondary-action" href="/chef-phone.html" target="_blank" rel="noopener">Preview phone view</a><a href="/" class="subtle-link">Open classic view</a></div></dialog>
+</body>
+</html>

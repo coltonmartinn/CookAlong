@@ -9,6 +9,7 @@ User=@@SERVICE_USER@@
 Group=@@SERVICE_GROUP@@
 WorkingDirectory=@@REPO_DIR@@
 Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-@@REPO_DIR@@/.chef.env
 ExecStart="@@REPO_DIR@@/.venv/bin/python" "@@REPO_DIR@@/web/server.py"
 Restart=on-failure
 RestartSec=5

@@ -1,0 +1,57 @@
+{
+  "run_id": "20260714-185038_still-water",
+  "frames": 2184,
+  "duration_seconds": 2183.0,
+  "selected_burner": "Rear right",
+  "burner_selection": "manual override",
+  "roi_radius_thermal_pixels": 4.0,
+  "burner_temperature_rise_scores_c": {
+    "Front left": 12.95,
+    "Front right": 60.0,
+    "Rear left": 12.1,
+    "Rear right": 50.64
+  },
+  "stage_summary": {
+    "still-water": {
+      "frames": 634,
+      "duration_seconds_approx": 634,
+      "median_temperature_c": 32.62,
+      "peak_temperature_c": 109.46,
+      "median_slope_c_per_min": 1.35
+    },
+    "simmer": {
+      "frames": 1420,
+      "duration_seconds_approx": 1420,
+      "median_temperature_c": 58.53,
+      "peak_temperature_c": 113.38,
+      "median_slope_c_per_min": 1.86
+    },
+    "rolling-boil": {
+      "frames": 130,
+      "duration_seconds_approx": 130,
+      "median_temperature_c": 74.06,
+      "peak_temperature_c": 114.49,
+      "median_slope_c_per_min": 1.21
+    }
+  },
+  "label_transitions": [
+    {
+      "from": "still-water",
+      "to": "simmer",
+      "at_seconds": 633.972
+    },
+    {
+      "from": "simmer",
+      "to": "rolling-boil",
+      "at_seconds": 2053.969
+    }
+  ],
+  "quality": {
+    "missing_sequences": 0,
+    "missing_file_pairs": 0,
+    "stale_thermal_frames": 0,
+    "unhealthy_thermal_frames": 0,
+    "mean_frame_interval_seconds": 1.0,
+    "maximum_frame_interval_seconds": 1.111
+  }
+}

@@ -1,0 +1,70 @@
+:root{font-family:'DM Sans',system-ui,sans-serif;color:#eaf2eb;background:#101815;font-synthesis:none}*{box-sizing:border-box}body{margin:0}button,input{font:inherit}button{cursor:pointer}a{color:inherit;text-decoration:none}.shell{max-width:1390px;margin:auto;padding:0 38px 56px}.masthead,.phone-header{display:flex;align-items:center;justify-content:space-between;gap:20px}.masthead{height:94px;border-bottom:1px solid #29372e}.brand{display:inline-flex;align-items:center;gap:12px;font-family:Manrope,system-ui,sans-serif;font-weight:800;font-size:18px;letter-spacing:-.04em;white-space:nowrap}.brand-mark{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:#d2eb9c;color:#1a301b;font-size:22px;font-weight:800}.brand small{display:block;margin-top:1px;color:#9bb4a0;font:700 9px 'DM Sans',sans-serif;letter-spacing:.18em}.header-actions{display:flex;align-items:center;gap:24px}.connection-pill{display:inline-flex;align-items:center;gap:9px;color:#b7c9b9;font-size:12px;white-space:nowrap}.connection-pill i,.live-badge i,.preview-label i{width:7px;height:7px;border-radius:50%;background:#eabf71;box-shadow:0 0 0 4px #eabf711c}.connection-pill.ready i,.live-badge i,.preview-label i{background:#aad874;box-shadow:0 0 0 4px #aad8741b}.classic-link,.subtle-link{color:#9db2a2;font-size:12px}.classic-link:hover,.subtle-link:hover{color:#eaf2eb}.view-main{max-width:1210px;margin:0 auto}.view-heading{display:flex;align-items:end;justify-content:space-between;gap:24px;margin:48px 0 28px}.eyebrow{color:#b9d887;font-size:10px;font-weight:800;letter-spacing:.22em;margin:0 0 12px}.view-heading h1,.phone-intro h1{font-family:Manrope,system-ui,sans-serif;font-size:clamp(27px,3vw,42px);line-height:1.15;letter-spacing:-.05em;margin:0 0 9px}.view-heading p:not(.eyebrow),.phone-intro p:not(.eyebrow),.action-row p:not(.eyebrow){color:#9fb1a3;font-size:14px;line-height:1.55;margin:0}.frame-status{font-size:12px;color:#a6b8a8;padding-bottom:4px;white-space:nowrap}.camera-card{background:#1a241e;border:1px solid #354238;border-radius:22px;overflow:hidden;box-shadow:0 22px 70px #020b062e}.camera-toolbar,.camera-footer{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:15px 19px}.view-switch{display:flex;gap:3px;border:1px solid #38473a;border-radius:11px;padding:3px;background:#111a14}.view-switch button{border:0;border-radius:8px;padding:10px 17px;background:transparent;color:#a6b8a8;font-size:12px;font-weight:700}.view-switch button[aria-pressed=true]{background:#d2eb9c;color:#20331e;box-shadow:0 2px 8px #0003}.view-switch button:disabled{opacity:.45;cursor:not-allowed}.live-badge,.preview-label{display:inline-flex;align-items:center;gap:10px;color:#b6cab6;font-size:10px;font-weight:800;letter-spacing:.16em}.camera-stage{position:relative;aspect-ratio:4/3;max-height:min(65vh,720px);margin:auto;background:#090e0a;overflow:hidden}.camera-stage img,.camera-stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.camera-stage canvas{image-rendering:auto}.camera-stage[data-view=rgb] canvas,.camera-stage[data-view=thermal] img{display:none}.camera-stage[data-view=thermal] canvas{image-rendering:pixelated}.camera-empty,.preview-empty{position:absolute;inset:0;display:grid;place-items:center;color:#b6c7b8;background:#141d17;text-align:center;padding:20px}.camera-empty[hidden],.preview-empty[hidden]{display:none}.camera-footer{color:#9faf9f;font-size:12px;min-height:54px}.camera-footer span:last-child{color:#d5e4d3}.action-row{display:flex;align-items:center;justify-content:space-between;gap:30px;margin-top:25px;padding:24px 3px}.action-row h2{font-family:Manrope,system-ui,sans-serif;letter-spacing:-.04em;font-size:22px;margin:0 0 7px}.action-row p:not(.eyebrow){max-width:620px}.primary-action,.mic-button{border:0;background:#d2eb9c;color:#20331e;font-weight:800;box-shadow:0 12px 30px #07100733}.primary-action{display:inline-flex;align-items:center;justify-content:space-between;gap:40px;min-width:225px;padding:19px 22px;border-radius:14px}.primary-action:hover,.mic-button:hover{background:#e0f7b3}.connect-dialog{width:min(480px,calc(100% - 28px));background:#1e2a21;color:#ebf3e9;border:1px solid #485c49;border-radius:22px;padding:32px;box-shadow:0 30px 80px #0008}.connect-dialog::backdrop{background:#030a06ad;backdrop-filter:blur(4px)}.connect-dialog form{position:absolute;right:17px;top:14px}.close-button{border:0;background:transparent;color:#bed0bf;font-size:29px}.connect-dialog h2{font:800 28px Manrope,system-ui,sans-serif;letter-spacing:-.04em;margin:0 0 12px}.connect-dialog>p:not(.eyebrow){font-size:14px;line-height:1.55;color:#b6c8b7}.link-box{display:flex;align-items:center;gap:10px;background:#101a13;border:1px solid #425544;border-radius:12px;padding:8px 9px 8px 14px;margin-top:22px}.link-box code{overflow-wrap:anywhere;flex:1;font-size:12px;color:#e8f0dd}.link-box button,.secondary-action{background:#344937;border:1px solid #547458;color:#e9f3e5;border-radius:8px;padding:10px 12px;font-size:12px;font-weight:700}.connect-dialog .hint{font-size:12px!important;margin:13px 0 0}.dialog-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:25px}.secondary-action{display:inline-block}.phone{min-height:100dvh}.phone-shell{max-width:520px;min-height:100dvh;margin:auto;padding:0 20px calc(24px + env(safe-area-inset-bottom))}.phone-header{height:76px;border-bottom:1px solid #2b3a30}.phone-header .brand{font-size:16px}.phone-header .brand-mark{width:33px;height:33px}.phone-header .connection-pill{font-size:11px}.phone-main{padding-top:28px}.phone-intro h1{font-size:30px}.phone-intro p:not(.eyebrow){font-size:13px}.phone-preview{position:relative;aspect-ratio:4/3;margin:25px 0 23px;background:#080d09;border:1px solid #354238;border-radius:16px;overflow:hidden}.phone-preview img{width:100%;height:100%;object-fit:contain;display:block}.preview-label{position:absolute;left:13px;bottom:12px;background:#111d15df;border:1px solid #5470576e;border-radius:7px;padding:7px 9px;font-size:9px}.conversation{display:flex;flex-direction:column;gap:13px;min-height:110px;max-height:32vh;overflow:auto;margin-bottom:17px}.welcome-message,.message{padding:13px 15px;border-radius:13px;font-size:14px;line-height:1.5}.welcome-message,.message.chef{background:#253229;color:#dce9dc;align-self:flex-start;max-width:95%}.message.user{background:#d2eb9c;color:#1a301b;align-self:flex-end;max-width:90%}.message small{display:block;opacity:.7;margin-top:5px;font-size:10px}.question-form{display:flex;gap:7px;padding:6px;border:1px solid #4b5d4d;background:#1d2920;border-radius:14px}.question-form input{min-width:0;flex:1;background:transparent;border:0;color:#f0f5ee;outline:0;padding:9px 10px;font-size:14px}.question-form input::placeholder{color:#91a593}.question-form button{width:42px;height:42px;border:0;border-radius:10px;background:#d2eb9c;color:#19321c;font-size:24px;line-height:1}.mic-button{width:100%;min-height:58px;border-radius:14px;margin-top:12px;display:flex;align-items:center;justify-content:center;gap:12px;font-size:15px}.mic-button span:first-child{font-size:23px}.mic-button.listening{background:#f0c67c}.mic-button:disabled,.question-form button:disabled{opacity:.5;cursor:wait}.voice-help{color:#e5c990;font-size:12px;line-height:1.45;margin:11px 2px}.shortcut-help{color:#a9bcab;font-size:12px;line-height:1.6;margin:24px 2px}.shortcut-help summary{cursor:pointer;color:#d2eb9c;font-weight:700}.shortcut-help ol{padding-left:18px}.shortcut-help li{margin:7px 0}.shortcut-help code{overflow-wrap:anywhere;color:#eef5eb}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}@media(max-width:700px){.shell{padding:0 17px 35px}.masthead{height:72px}.header-actions{gap:11px}.classic-link{font-size:11px}.view-heading{display:block;margin:32px 0 20px}.view-heading h1{font-size:29px}.frame-status{display:block;margin-top:14px}.camera-toolbar{align-items:flex-start;padding:13px}.view-switch{width:100%}.view-switch button{flex:1;padding:11px 4px;font-size:11px}.live-badge{display:none}.camera-card{border-radius:17px}.camera-stage{max-height:none}.camera-footer{padding:12px 14px;font-size:11px}.action-row{display:block;margin-top:18px;padding:13px 3px}.action-row h2{font-size:20px}.primary-action{margin-top:20px;width:100%}.connect-dialog{padding:27px 20px}.dialog-actions{flex-wrap:wrap}}@media(prefers-reduced-motion:no-preference){button,a{transition:background-color .18s,color .18s,opacity .18s}}
+
+/* The new kitchen views keep navigation, camera, and actions in one viewport. */
+.dashboard,.phone{height:100dvh;overflow:hidden}
+.dashboard .shell,.phone-shell{height:100%;min-height:0;display:flex;flex-direction:column}
+.dashboard .shell{padding-bottom:14px}
+.dashboard .masthead{flex:0 0 70px}
+.dashboard .view-main{width:100%;flex:1;min-height:0;display:flex;flex-direction:column}
+.dashboard .view-heading{flex:0 0 auto;margin:17px 0 14px}
+.dashboard .view-heading .eyebrow,.dashboard .action-row .eyebrow{margin-bottom:5px}
+.dashboard .view-heading h1{font-size:clamp(23px,2.6vw,34px);margin-bottom:4px}
+.dashboard .camera-card{flex:1;min-height:0;display:flex;flex-direction:column}
+.dashboard .camera-stage{flex:1;min-height:0;width:100%;max-height:none;aspect-ratio:auto;margin:0}
+.dashboard .camera-toolbar{flex:0 0 auto;padding:10px 15px}
+.dashboard .camera-footer{flex:0 0 auto;min-height:42px;padding:8px 15px}
+.dashboard .action-row{flex:0 0 auto;margin-top:8px;padding:10px 3px 0}
+.dashboard .action-row h2{font-size:19px;margin-bottom:4px}
+.dashboard .primary-action{min-height:47px;padding:13px 17px}
+.qr-panel{display:grid;justify-items:center;gap:9px;width:max-content;max-width:100%;margin:18px auto 0;padding:12px 12px 10px;background:#fff;border-radius:14px;color:#315039}
+.qr-panel[hidden]{display:none}
+.qr-panel img{display:block;width:204px;height:204px;image-rendering:pixelated}
+.qr-panel span{font-size:9px;font-weight:800;letter-spacing:.18em}
+.connect-dialog{max-height:calc(100dvh - 24px);overflow:auto}
+.connect-dialog .link-box{margin-top:15px}
+.connect-dialog .dialog-actions{margin-top:15px}
+.phone-shell{padding-bottom:max(10px,env(safe-area-inset-bottom))}
+.phone-header{flex:0 0 64px}
+.phone-main{flex:1;min-height:0;display:flex;flex-direction:column;padding-top:13px}
+.phone-intro{flex:0 0 auto}
+.phone-intro .eyebrow{margin-bottom:6px}
+.phone-intro h1{font-size:26px;margin-bottom:4px}
+.phone-preview{flex:0 0 min(25dvh,195px);min-height:0;aspect-ratio:auto;margin:13px 0 9px}
+.conversation{flex:1;min-height:34px;max-height:none;margin-bottom:8px;gap:7px}
+.welcome-message,.message{padding:10px 12px}
+.question-form{flex:0 0 auto}
+.mic-button{flex:0 0 50px;min-height:50px;margin-top:7px}
+.voice-help{flex:0 0 auto;margin:5px 2px;font-size:11px;line-height:1.3}
+.shortcut-help{flex:0 1 auto;min-height:23px;max-height:28dvh;overflow:auto;margin:8px 2px 0}
+@media(max-width:700px){
+ .dashboard .shell{padding:0 12px 10px}
+ .dashboard .masthead{flex-basis:60px}
+ .dashboard .view-heading{margin:10px 0 9px}
+ .dashboard .view-heading h1{font-size:24px}
+ .dashboard .frame-status{margin-top:7px}
+ .dashboard .camera-toolbar{padding:8px}
+ .dashboard .camera-footer{padding:7px 10px;min-height:38px}
+ .dashboard .action-row{margin-top:6px;padding-top:7px}
+ .dashboard .action-row h2{font-size:17px}
+ .dashboard .primary-action{margin-top:9px;min-height:45px}
+ .connect-dialog{padding:23px 18px}
+}
+@media(max-height:720px){
+ .dashboard .view-heading p:not(.eyebrow),.dashboard .action-row p:not(.eyebrow){display:none}
+ .phone-intro p:not(.eyebrow){display:none}
+ .phone-preview{flex-basis:18dvh}
+ .qr-panel img{width:160px;height:160px}
+}
+@media(max-height:520px){
+ .phone-preview{display:none}
+ .phone-main{padding-top:7px}
+ .phone-intro h1{font-size:21px}
+ .dashboard .view-heading .eyebrow,.dashboard .action-row .eyebrow{display:none}
+ .dashboard .view-heading{margin:6px 0}
+ .dashboard .action-row{padding-top:2px}
+}
+
+/* Fill the older Cloud Chef frames like the new 16:9 Chef landing camera. */
+.dashboard .camera-stage img,
+.dashboard .camera-stage canvas,
+.phone-preview img { object-fit: cover; }

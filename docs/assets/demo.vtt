@@ -1,0 +1,27 @@
+WEBVTT
+
+NOTE Captions are editorial annotations. Source audio omitted.
+
+1
+00:00:00.000 --> 00:00:07.992
+CookAlong combines a Raspberry Pi, RGB video, and thermal sensing. Real sensor frames sampled at 8 Hz.
+
+2
+00:00:07.992 --> 00:00:17.942
+An actual app snapshot: aligned views, guided cooking, and an experimental ETA. This run exposed an early estimate.
+
+3
+00:00:17.942 --> 00:00:31.942
+Recorded heating trend and automatic stages. Actual UI snapshots (~0.7 Hz); time compression is labeled. [Playback 12x]
+
+4
+00:00:31.942 --> 00:00:43.892
+Text question to the Chef. Actual Gemini Developer API answer using a fresh stove image; phone voice footage is deferred.
+
+5
+00:00:43.892 --> 00:00:53.692
+Operator reports rolling boil. RGB framing shifted late in the take; the mount and alignment need rechecking.
+
+6
+00:00:53.692 --> 00:01:05.642
+Post-run analysis: the ETA and boil cue were early. One run and approximate report times; no accuracy claim.

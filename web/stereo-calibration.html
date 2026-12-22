@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Camera Alignment</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1020;--panel:#151c2f;--line:#2b3653;--accent:#60a5fa;--text:#eef4ff;--muted:#9ba9c4}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,sans-serif}
+    header{display:flex;align-items:center;gap:14px;padding:14px 18px;border-bottom:1px solid var(--line);background:#11182a;position:sticky;top:0;z-index:5}
+    header a{color:var(--text);text-decoration:none}header h1{font-size:18px;margin:0}header span{color:var(--muted)}
+    main{display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:calc(100vh - 58px)}
+    .stage-wrap{padding:18px;min-width:0}.stage{position:relative;overflow:hidden;width:100%;aspect-ratio:16/9;background:#05070d;border:1px solid var(--line);border-radius:12px;isolation:isolate}
+    .feed{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform-origin:50% 50%}.feed-a{z-index:1}.feed-b{z-index:2;background:#05070d}
+    .grid{pointer-events:none;position:absolute;inset:0;z-index:3;background-image:linear-gradient(#fff3 1px,transparent 1px),linear-gradient(90deg,#fff3 1px,transparent 1px);background-size:10% 10%;box-shadow:inset 0 0 0 1px #fff5}
+    .cross{pointer-events:none;position:absolute;z-index:4;inset:0;background:linear-gradient(transparent calc(50% - .5px),#fbbf24 calc(50% - .5px),#fbbf24 calc(50% + .5px),transparent calc(50% + .5px)),linear-gradient(90deg,transparent calc(50% - .5px),#fbbf24 calc(50% - .5px),#fbbf24 calc(50% + .5px),transparent calc(50% + .5px))}
+    .help{color:var(--muted);margin:10px 2px 0}.status{margin-left:auto;color:#86efac;font-weight:650}
+    aside{border-left:1px solid var(--line);background:var(--panel);padding:16px;overflow:auto}fieldset{border:1px solid var(--line);border-radius:10px;margin:0 0 14px;padding:12px}legend{color:var(--muted);padding:0 6px}
+    label{display:grid;grid-template-columns:92px 1fr 58px;align-items:center;gap:8px;margin:9px 0}label.source{display:block}label.source input{margin-top:5px;width:100%}
+    input,select,button{font:inherit}input[type=url],input[type=number]{background:#0c1324;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px}input[type=range]{width:100%;accent-color:var(--accent)}
+    output{text-align:right;font-variant-numeric:tabular-nums;color:#bfdbfe}.checks{display:flex;gap:14px;flex-wrap:wrap}.checks label{display:flex;gap:6px;margin:5px 0}
+    .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.actions button{border:1px solid var(--line);border-radius:8px;background:#24304c;color:var(--text);padding:10px;cursor:pointer}.actions .primary{background:#2563eb;border-color:#3b82f6}.actions button:hover{filter:brightness(1.12)}
+    @media(max-width:850px){main{display:block}.stage-wrap{padding:10px}aside{border-left:0;border-top:1px solid var(--line)}}
+  </style>
+</head>
+<body>
+  <header><a href="/#kitchen">← Kitchen</a><h1>Camera alignment</h1><span>Fine-tune camera B over camera A</span><div class="status" id="status"></div></header>
+  <main>
+    <section class="stage-wrap">
+      <div class="stage" id="stage">
+        <img class="feed feed-a" id="feedA" alt="Camera A">
+        <img class="feed feed-b" id="feedB" alt="Camera B">
+        <div class="grid" id="grid"></div><div class="cross"></div>
+      </div>
+      <p class="help">Tip: use a straight counter edge or calibration board. Arrow keys nudge camera B; Shift + arrows makes larger moves.</p>
+    </section>
+    <aside>
+      <fieldset><legend>Camera feeds</legend>
+        <label class="source">Camera A URL<input id="urlA" type="url" placeholder="/api/camera/0/stream"></label>
+        <label class="source">Camera B URL<input id="urlB" type="url" placeholder="/api/camera/1/stream"></label>
+        <div class="actions"><button id="loadFeeds">Load feeds</button><button id="swapFeeds">Swap A / B</button></div>
+      </fieldset>
+      <fieldset><legend>Camera B transform</legend>
+        <label>Rotation<input data-key="rotation" type="range" min="-15" max="15" step="0.05"><output data-out="rotation"></output></label>
+        <label>Skew X<input data-key="skewX" type="range" min="-20" max="20" step="0.1"><output data-out="skewX"></output></label>
+        <label>Skew Y<input data-key="skewY" type="range" min="-20" max="20" step="0.1"><output data-out="skewY"></output></label>
+        <label>Offset X<input data-key="offsetX" type="range" min="-300" max="300" step="1"><output data-out="offsetX"></output></label>
+        <label>Offset Y<input data-key="offsetY" type="range" min="-300" max="300" step="1"><output data-out="offsetY"></output></label>
+        <label>Scale<input data-key="scale" type="range" min="0.5" max="1.5" step="0.001"><output data-out="scale"></output></label>
+        <div class="checks"><label><input id="flipX" type="checkbox"> Flip X</label><label><input id="flipY" type="checkbox"> Flip Y</label><label><input id="showGrid" type="checkbox"> Grid</label></div>
+      </fieldset>
+      <div class="actions"><button class="primary" id="save">Save calibration</button><button id="reset">Reset defaults</button><button id="copy">Copy JSON</button><button id="download">Download JSON</button></div>
+    </aside>
+  </main>
+  <script>
+    const KEY='cookalong.stereoCalibration.v1';
+    const defaults={urlA:'/api/live/rgb',urlB:'/api/thermal',rotation:0,skewX:0,skewY:0,offsetX:0,offsetY:0,scale:1,opacity:1,flipX:false,flipY:false,showGrid:true};
+    let state={...defaults,...JSON.parse(localStorage.getItem(KEY)||'{}')};
+    if(/^\/api\/camera\/[01]\/stream$/.test(state.urlA))state.urlA=defaults.urlA;
+    if(/^\/api\/camera\/[01]\/stream$/.test(state.urlB))state.urlB=defaults.urlB;
+    state.opacity=1;
+    const $=id=>document.getElementById(id), feedA=$('feedA'),feedB=$('feedB'),status=$('status');
+    let feedTimer=null;
+    const units={rotation:'°',skewX:'°',skewY:'°',offsetX:'px',offsetY:'px',scale:'×',opacity:''};
+    function render(){
+      document.querySelectorAll('[data-key]').forEach(el=>{el.value=state[el.dataset.key];document.querySelector(`[data-out="${el.dataset.key}"]`).value=`${Number(state[el.dataset.key]).toFixed(['rotation','skewX','skewY'].includes(el.dataset.key)?2:el.dataset.key==='scale'?3:el.dataset.key==='opacity'?2:0)}${units[el.dataset.key]}`});
+      $('urlA').value=state.urlA;$('urlB').value=state.urlB;$('flipX').checked=state.flipX;$('flipY').checked=state.flipY;$('showGrid').checked=state.showGrid;$('grid').hidden=!state.showGrid;
+      const sx=state.scale*(state.flipX?-1:1),sy=state.scale*(state.flipY?-1:1);
+      feedB.style.opacity=state.opacity;feedB.style.transform=`translate(${state.offsetX}px,${state.offsetY}px) rotate(${state.rotation}deg) skew(${state.skewX}deg,${state.skewY}deg) scale(${sx},${sy})`;
+    }
+    function frameSource(frame){
+      if(typeof frame!=='string'||!frame)return null;
+      if(frame.startsWith('data:')||frame.startsWith('blob:')||frame.startsWith('http')||frame.startsWith('/'))return frame;
+      return `data:image/png;base64,${frame}`;
+    }
+    function thermalColor(value){
+      const stops=[[8,12,36],[42,58,140],[32,170,190],[245,210,72],[245,91,42],[255,245,220]];
+      const scaled=Math.max(0,Math.min(.999,value))*(stops.length-1);
+      const index=Math.floor(scaled),mix=scaled-index,a=stops[index],b=stops[index+1];
+      return a.map((channel,i)=>Math.round(channel+(b[i]-channel)*mix));
+    }
+    function thermalFrameSource(data){
+      const values=data.frame,width=Number(data.width),height=Number(data.height);
+      if(!Array.isArray(values)||!width||!height||values.length<width*height)return null;
+      const sorted=values.filter(Number.isFinite).slice().sort((a,b)=>a-b);
+      if(!sorted.length)return null;
+      const low=sorted[Math.floor(sorted.length*.02)],high=sorted[Math.floor(sorted.length*.98)];
+      const span=Math.max(.01,high-low),canvas=document.createElement('canvas');
+      canvas.width=width;canvas.height=height;
+      const context=canvas.getContext('2d'),pixels=context.createImageData(width,height);
+      for(let i=0;i<width*height;i++){
+        const [r,g,b]=thermalColor((values[i]-low)/span),offset=i*4;
+        pixels.data[offset]=r;pixels.data[offset+1]=g;pixels.data[offset+2]=b;pixels.data[offset+3]=255;
+      }
+      context.putImageData(pixels,0,0);
+      return canvas.toDataURL('image/png');
+    }
+    async function updateFeed(img,url){
+      try{
+        if(url.includes('/api/thermal')){
+          const response=await fetch(url,{cache:'no-store'});
+          if(!response.ok)throw new Error(`HTTP ${response.status}`);
+          const data=await response.json();
+          const source=Array.isArray(data.frame)
+            ? thermalFrameSource(data)
+            : frameSource(data.frame||data.image||data.image_data||data.thermal_frame);
+          if(!source)throw new Error('thermal response has no frame');
+          img.src=source;
+        }else{
+          const response=await fetch(url,{cache:'no-store'});
+          if(!response.ok)throw new Error(`HTTP ${response.status}`);
+          const nextUrl=URL.createObjectURL(await response.blob());
+          if(img.dataset.objectUrl)URL.revokeObjectURL(img.dataset.objectUrl);
+          img.dataset.objectUrl=nextUrl;
+          img.src=nextUrl;
+        }
+        img.dataset.ready='true';
+        return true;
+      }catch(error){
+        img.dataset.ready='false';
+        img.alt=`Feed unavailable: ${error.message}`;
+        return false;
+      }
+    }
+    async function refreshFeeds(){
+      const results=await Promise.all([updateFeed(feedA,state.urlA),updateFeed(feedB,state.urlB)]);
+      return results.every(Boolean);
+    }
+    async function load(){
+      state.urlA=$('urlA').value.trim();state.urlB=$('urlB').value.trim();render();
+      clearInterval(feedTimer);
+      const ready=await refreshFeeds();
+      flash(ready?'Both feeds loaded':'One or more feeds could not load');
+      feedTimer=setInterval(refreshFeeds,500);
+      return ready;
+    }
+    function flash(message){status.textContent=message;setTimeout(()=>status.textContent='',1800)}
+    document.querySelectorAll('[data-key]').forEach(el=>el.addEventListener('input',()=>{state[el.dataset.key]=Number(el.value);render()}));
+    ['flipX','flipY','showGrid'].forEach(id=>$(id).addEventListener('change',()=>{state[id]=$(id).checked;render()}));
+    $('loadFeeds').onclick=load;
+    $('swapFeeds').onclick=async()=>{
+      const beforeA=$('urlA').value.trim(),beforeB=$('urlB').value.trim();
+      $('urlA').value=beforeB;$('urlB').value=beforeA;
+      await load();
+      const swapped=state.urlA===beforeB&&state.urlB===beforeA;
+      flash(swapped?'Swap verified: A and B exchanged':'Swap failed');
+    };
+    $('save').onclick=()=>{localStorage.setItem(KEY,JSON.stringify(state));flash('Saved')};
+    $('reset').onclick=async()=>{state={...defaults};localStorage.removeItem(KEY);render();await load();flash('Defaults restored')};
+    $('copy').onclick=async()=>{await navigator.clipboard.writeText(JSON.stringify(state,null,2));flash('Copied')};
+    $('download').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));a.download='stereo-calibration.json';a.click();URL.revokeObjectURL(a.href)};
+    addEventListener('keydown',e=>{if(['INPUT','SELECT'].includes(e.target.tagName))return;const n=e.shiftKey?10:1;if(e.key==='ArrowLeft')state.offsetX-=n;else if(e.key==='ArrowRight')state.offsetX+=n;else if(e.key==='ArrowUp')state.offsetY-=n;else if(e.key==='ArrowDown')state.offsetY+=n;else return;e.preventDefault();render()});
+    load();
+  </script>
+</body>
+</html>

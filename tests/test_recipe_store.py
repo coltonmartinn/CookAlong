@@ -27,6 +27,17 @@ class RecipeStoreTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "instructions"):
                 store.create({"name": "Toast", "author": "Sam", "instructions": [], "stages": ["Toast"]})
 
+    def test_updates_and_deletes_a_recipe(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            store = RecipeStore(Path(temporary) / "recipes.json")
+            recipe = store.create({"name": "Toast", "author": "Sam", "instructions": ["Toast it"], "stages": ["Cooking"]})
+            updated = store.update(recipe["id"], {"name": "Better Toast", "author": "Sam", "instructions": ["Toast gently"], "stages": ["Cooking"], "shared": True})
+            self.assertEqual(updated["name"], "Better Toast")
+            self.assertTrue(updated["shared"])
+            deleted = store.delete(recipe["id"])
+            self.assertEqual(deleted["id"], recipe["id"])
+            self.assertEqual(store.list()["total"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()
