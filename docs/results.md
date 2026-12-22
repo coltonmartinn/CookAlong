@@ -69,4 +69,4 @@ The RGB background reader targets 8 Hz. The thermal reader requests 8 Hz with a 
 4. Compare predicted transitions against independent labels. Report early/late/missed cues and false positives, alongside sample counts. Split by whole session if tuning thresholds; adjacent frames from one session should not be treated as independent held-out evidence.
 5. Repeat with different cookware, lighting, steam, stirring, and target positions. Include failed runs and corrections.
 
-Pending results: new-build calibration error, detection precision/recall, timing error, CPU/memory use, and end-to-end latency. No values are claimed yet.
+Pending controlled measurements: independent calibration error, detection precision/recall, instrumented timing error, CPU/memory use, and end-to-end latency. The report-relative example above is not a controlled accuracy result.

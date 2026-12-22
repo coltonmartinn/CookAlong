@@ -14,9 +14,10 @@
 - [x] Export a captioned integration demo with speed and still-frame disclosures
 - [ ] Add owner-supplied phone voice footage
 - [x] Pass development-device acquisition and recording smoke checks
-- [ ] Recalibrate and verify the physical mount before aligned cooking demos
-- [ ] Review Git history and approve final public assets
-- [ ] Publish the alpha release and feature it on the GitHub profile
+- [ ] Recheck the mount and alignment after the observed framing drift
+- [x] Review Git history and selected public assets
+- [x] Publish the alpha source and recorded showcase
+- [ ] Pin the repository on the GitHub profile (manual GitHub interface step)
 
 ## Reliability and evaluation
 
@@ -36,4 +37,6 @@
 - [ ] Mobile client built on separated sensor and guidance APIs
 - [ ] Learned cooking-state methods evaluated against the existing baselines
 
-These are directions, not release commitments. A recorded demo is available only after real footage has been supplied and exported.
+These are directions, not release commitments. The captioned demonstration and
+both numeric examples are included. Owner-supplied hardware photos, exact
+purchase details, and phone voice footage will be added separately.

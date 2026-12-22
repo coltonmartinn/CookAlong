@@ -8,7 +8,7 @@ CookAlong brings a visible-light camera and a 32 × 24 thermal camera into one l
 
 **Status: experimental alpha.** CookAlong does not control the stove. Stay with the stove and independently verify food temperature and doneness.
 
-[Build the hardware](docs/hardware.md) · [Screenshots](docs/gallery.md) · [Engineering](docs/architecture.md) · [Results](docs/results.md) · [Contribute](CONTRIBUTING.md)
+[Build the hardware](docs/hardware.md) · [Screenshots](docs/gallery.md) · [Engineering](docs/architecture.md) · [Results](docs/results.md) · [Alpha release](https://github.com/coltonmartinn/CookAlong/releases/tag/v0.1.0-alpha) · [Contribute](CONTRIBUTING.md)
 
 ![CookAlong displaying a real water-heating session with RGB and thermal overlay and an experimental ETA](docs/assets/cooking-overlay.png)
 
