@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#101713">
   <title>CookAlong</title>
   <script src="theme-init.js?v=2"></script>
-  <link rel="stylesheet" href="styles.css?v=61">
+  <link rel="stylesheet" href="styles.css?v=62">
 </head>
 <body>
   <a class="skip-link" href="#homePage">Skip to content</a>
@@ -247,6 +247,7 @@
         </section>
         <div class="guidance-controls" aria-label="Cooking step controls">
           <button id="guidancePrevious" type="button">← Previous</button>
+          <button id="guidanceSpeak" class="guidance-speak" type="button" aria-pressed="false">Listen to step</button>
           <button id="guidanceNext" class="primary" type="button">Next step →</button>
         </div>
         <div id="nextStepPreview" class="next-step-preview"><small>UP NEXT</small><span>Heat continuously</span></div>
@@ -636,6 +637,6 @@
     </form>
   </dialog>
   <div id="toastRegion" class="toast-region" aria-live="polite" aria-label="Notifications"></div>
-  <script src="app.js?v=71"></script>
+  <script src="app.js?v=72"></script>
 </body>
 </html>

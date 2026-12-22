@@ -295,7 +295,7 @@ function selectMode(next) {
   thermalButton.setAttribute('aria-pressed', String(next === 'thermal'));
   overlayButton.setAttribute('aria-pressed', String(next === 'overlay'));
   placeholderLabel.textContent = next === 'rgb' ? 'CAMERA FEED' : next === 'thermal' ? 'THERMAL FEED' : 'OVERLAY FEED';
-  if (!talking) cameraStatus.textContent = 'CHEF IS WATCHING';
+  if (!talking) cameraStatus.textContent = 'LIVE STOVE VIEW';
   if (next === 'overlay') {
     startSource(CONFIG.rgbStreamUrl, 'rgb', generation);
     calibratedOverlaySource(generation);
@@ -317,6 +317,7 @@ async function connectPhone() {
     qrImage.src = '/api/chef/connect/qr.png';
     qrCard.hidden = false;
     phoneHint.textContent = 'Scan the code or type the address. Your phone can ask the chef about the live stove view.';
+    if (talking) cameraStatus.textContent = 'PHONE ASSISTANT READY';
   } catch (_) {
     phoneUrl.textContent = 'Phone pairing needs the CookAlong Pi server.';
     phoneHint.textContent = 'The camera preview still works locally. Connect to CookAlong on the Pi for the phone assistant.';
@@ -324,21 +325,19 @@ async function connectPhone() {
 }
 
 function startTalking() {
-  // TODO: Hook direct desktop voice capture and AI responses in here.
-  // The current working voice route opens the phone assistant via QR code.
+  // Voice input and actual Chef requests happen in the phone assistant.
   talking = true;
   talkButton.setAttribute('aria-pressed', 'true');
-  talkLabel.textContent = 'Listening… tap to stop';
-  cameraStatus.textContent = 'CHEF IS LISTENING';
+  talkLabel.textContent = 'Phone assistant open';
+  cameraStatus.textContent = 'CONNECT YOUR PHONE';
   connectPhone();
 }
 
 function stopTalking() {
-  // TODO: Stop the direct voice/AI session when one is attached here.
   talking = false;
   talkButton.setAttribute('aria-pressed', 'false');
   talkLabel.textContent = 'Talk to the chef';
-  cameraStatus.textContent = 'CHEF IS WATCHING';
+  cameraStatus.textContent = 'LIVE STOVE VIEW';
   if (phoneDialog.open) phoneDialog.close();
 }
 

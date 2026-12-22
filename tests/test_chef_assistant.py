@@ -16,6 +16,14 @@ from web.server import Handler
 
 
 class ChefAssistantTests(unittest.TestCase):
+    def setUp(self):
+        # Unit tests must never consume a developer's real Chef configuration.
+        config = patch("web.chef_assistant.CHEF_ENV_PATH", Path("/nonexistent/cookalong-unit-test.env"))
+        config.start(); self.addCleanup(config.stop)
+        environment = patch.dict(os.environ, {"COOKALONG_CHEF_PROVIDER": "vertex", "GEMINI_API_KEY": "",
+                                              "GOOGLE_CLOUD_PROJECT": "", "GOOGLE_APPLICATION_CREDENTIALS": ""})
+        environment.start(); self.addCleanup(environment.stop)
+
     def test_local_chef_file_supplies_project_when_service_environment_omits_it(self):
         with tempfile.TemporaryDirectory() as directory:
             config = Path(directory) / ".chef.env"
@@ -131,6 +139,51 @@ class ChefAssistantTests(unittest.TestCase):
         self.assertEqual(result["mode"], "local-fallback")
         self.assertEqual(result["cloud_error"], "http_401")
         self.assertIn("credentials", result["answer"])
+
+    def test_developer_api_uses_server_key_without_vertex_project(self):
+        captured = {}
+        with patch.dict(os.environ, {"COOKALONG_CHEF_PROVIDER": "developer", "GEMINI_API_KEY": "unit-test-key", "GOOGLE_APPLICATION_CREDENTIALS": "/nonexistent/vertex-only.json"}), \
+             patch.dict(sys.modules, self._fake_gemini_modules(captured=captured)):
+            result = ask("What is visible?", {}, [], True, b"jpeg")
+        self.assertEqual(result["mode"], "cloud-vision")
+        self.assertEqual(result["provider"], "developer")
+        self.assertFalse(captured["client"]["vertexai"])
+        self.assertEqual(captured["client"]["api_key"], "unit-test-key")
+        self.assertNotIn("project", captured["client"])
+        self.assertNotIn("unit-test-key", json.dumps(result))
+
+    def test_missing_developer_key_does_not_construct_cloud_client(self):
+        captured = {}
+        with patch.dict(os.environ, {"COOKALONG_CHEF_PROVIDER": "developer"}), \
+             patch.dict(sys.modules, self._fake_gemini_modules(captured=captured)):
+            result = ask("What is visible?", {}, [], True, b"jpeg")
+        self.assertEqual(result["cloud_error"], "api_key_missing")
+        self.assertEqual(result["mode"], "local-fallback")
+        self.assertIn("API key", result["answer"])
+        self.assertNotIn("client", captured)
+
+    def test_developer_denial_does_not_instruct_user_to_enable_vertex_billing(self):
+        with patch.dict(os.environ, {"COOKALONG_CHEF_PROVIDER": "developer", "GEMINI_API_KEY": "unit-test-key"}), \
+             patch.dict(sys.modules, self._fake_gemini_modules(error=403)):
+            result = ask("What is visible?", {}, [], True, b"jpeg")
+        self.assertEqual(result["cloud_error"], "http_403")
+        self.assertIn("project eligibility", result["answer"])
+        self.assertNotIn("Cloud Billing", result["answer"])
+
+    def test_invalid_provider_is_reported_instead_of_silently_switching(self):
+        with patch.dict(os.environ, {"COOKALONG_CHEF_PROVIDER": "invalid"}):
+            result = ask("What is visible?", {}, [], True, b"jpeg")
+        self.assertEqual(result["cloud_error"], "provider_invalid")
+        self.assertEqual(result["mode"], "local-fallback")
+
+    def test_explicit_vertex_provider_does_not_use_developer_key(self):
+        captured = {}
+        with patch.dict(os.environ, {"GOOGLE_CLOUD_PROJECT": "test-project", "GEMINI_API_KEY": "unit-test-key"}), \
+             patch.dict(sys.modules, self._fake_gemini_modules(captured=captured)):
+            result = ask("What is visible?", {}, [], True, b"jpeg")
+        self.assertEqual(result["provider"], "vertex")
+        self.assertTrue(captured["client"]["vertexai"])
+        self.assertNotIn("api_key", captured["client"])
 
     def test_cloud_access_and_quota_errors_are_actionable(self):
         for code, expected in ((403, "Cloud Billing"), (429, "quota or rate limit")):

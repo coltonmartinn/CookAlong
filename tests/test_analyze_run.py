@@ -1,10 +1,30 @@
 import unittest
 
-from analyze_run import centered_roi_indices, percentile, roi_indices, slope_per_minute
+from analyze_run import centered_roi_indices, cooktop_calibration, percentile, roi_indices, slope_per_minute
 from collections import deque
 
 
 class AnalyzeRunTests(unittest.TestCase):
+    def test_versioned_calibration_uses_burner_plane_even_when_pan_is_active(self):
+        cooktop = {"points": [{"name": "Rear right", "thermal": [20, 6]}]}
+        document = {"active_profile": "pan", "profiles": {
+            "cooktop": cooktop, "pan": {"points": [{"name": "Pan center", "thermal": [16, 12]}]},
+        }}
+        self.assertIs(cooktop_calibration(document), cooktop)
+
+    def test_legacy_calibration_is_still_supported(self):
+        document = {"points": [{"name": "Rear right", "thermal": [20, 6]}]}
+        self.assertIs(cooktop_calibration(document), document)
+
+    def test_pan_only_calibration_has_actionable_error(self):
+        with self.assertRaisesRegex(ValueError, "cooktop calibration"):
+            cooktop_calibration({"profiles": {"pan": {"points": []}}})
+
+    def test_invalid_burner_coordinate_is_rejected(self):
+        for coordinate in ([32, 0], [-1, 5], [0, float("nan")]):
+            with self.subTest(coordinate=coordinate), self.assertRaisesRegex(ValueError, "inside"):
+                cooktop_calibration({"points": [{"name": "Burner", "thermal": coordinate}]})
+
     def test_percentile_interpolates(self):
         self.assertEqual(percentile([0, 10, 20], .75), 15)
 

@@ -1,0 +1,2 @@
+# Optional screenshot capture. ffmpeg, ffprobe and Chromium are OS packages.
+websockets>=14,<17

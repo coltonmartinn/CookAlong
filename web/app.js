@@ -176,6 +176,7 @@ const sessionStatus = document.querySelector('.session-status');
 const sessionStatusText = document.querySelector('#sessionStatusText');
 const guidancePrevious = document.querySelector('#guidancePrevious');
 const guidanceNext = document.querySelector('#guidanceNext');
+const guidanceSpeak = document.querySelector('#guidanceSpeak');
 const cookStageButtons = document.querySelector('#cookStageButtons');
 const cookStepCounter = document.querySelector('#cookStepCounter');
 const cookStepChecks = document.querySelector('#cookStepChecks');
@@ -2583,9 +2584,38 @@ function renderGuidance() {
   guidancePrevious.disabled = guidanceIndex === 0;
   guidanceNext.disabled = !items.length || guidanceIndex === items.length - 1;
   guidanceNext.textContent = guidanceIndex === items.length - 1 ? 'Last step' : 'Next step →';
+  guidanceSpeak.disabled = !items.length || !('speechSynthesis' in window);
   nextStepPreview.hidden = !next;
   if (next) nextStepPreview.querySelector('span').textContent = next.querySelector('b')?.textContent || 'Continue cooking';
   persistActiveSession();
+}
+
+function stopGuidanceSpeech() {
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  guidanceSpeak.classList.remove('speaking');
+  guidanceSpeak.setAttribute('aria-pressed', 'false');
+  guidanceSpeak.textContent = 'Listen to step';
+}
+
+function speakCurrentGuidance() {
+  if (!('speechSynthesis' in window)) return;
+  if (guidanceSpeak.classList.contains('speaking')) {
+    stopGuidanceSpeech();
+    return;
+  }
+  const item = activeInstructions()?.querySelectorAll('li')[guidanceIndex];
+  if (!item) return;
+  const title = item.querySelector('b')?.textContent?.trim();
+  const detail = item.querySelector('span')?.textContent?.trim();
+  const utterance = new SpeechSynthesisUtterance([title, detail].filter(Boolean).join('. '));
+  utterance.rate = .95;
+  utterance.onend = stopGuidanceSpeech;
+  utterance.onerror = stopGuidanceSpeech;
+  speechSynthesis.cancel();
+  guidanceSpeak.classList.add('speaking');
+  guidanceSpeak.setAttribute('aria-pressed', 'true');
+  guidanceSpeak.textContent = 'Stop listening';
+  speechSynthesis.speak(utterance);
 }
 
 const GUIDANCE_NUMBER_PATHS = {
@@ -2623,6 +2653,7 @@ function syncGuidanceToLabel(nextLabel) {
 
 function moveGuidance(change) {
   if (guidanceTransitionTimer) return;
+  stopGuidanceSpeech();
   if (change <= 0) {
     guidanceIndex += change;
     renderGuidance();
@@ -2998,6 +3029,7 @@ preflightFix.addEventListener('click', () => {
 });
 guidancePrevious.addEventListener('click', () => moveGuidance(-1));
 guidanceNext.addEventListener('click', () => moveGuidance(1));
+guidanceSpeak.addEventListener('click', speakCurrentGuidance);
 pauseCook.addEventListener('click', toggleCookingPause);
 handsBusyToggle.addEventListener('click', () => {
   preferences.handsBusy = !preferences.handsBusy;

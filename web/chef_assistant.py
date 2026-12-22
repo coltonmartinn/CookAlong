@@ -117,6 +117,12 @@ def _clean_context(raw: object, thermal_healthy: bool) -> dict[str, object]:
 
 
 def _cloud_answer(question: str, context: dict[str, object], passages: list[dict[str, object]], camera_jpeg: bytes | None, history: list[dict[str, str]], image_detail: str = "low") -> str:
+    provider = (_chef_setting("COOKALONG_CHEF_PROVIDER") or "vertex").lower()
+    if provider not in {"vertex", "developer"}:
+        raise CloudChefError("provider_invalid")
+    api_key = _chef_setting("GEMINI_API_KEY") if provider == "developer" else ""
+    if provider == "developer" and not api_key:
+        raise CloudChefError("api_key_missing")
     try:
         from google import genai
         from google.genai import errors, types
@@ -131,25 +137,27 @@ def _cloud_answer(question: str, context: dict[str, object], passages: list[dict
     try:
         credentials = None
         credentials_path = _chef_setting("GOOGLE_APPLICATION_CREDENTIALS")
-        if credentials_path:
+        if provider == "vertex" and credentials_path:
             import google.auth
 
             credentials, _ = google.auth.load_credentials_from_file(credentials_path)
-        with genai.Client(
-            vertexai=True,
-            project=_chef_setting("GOOGLE_CLOUD_PROJECT"),
-            location=_chef_setting("GOOGLE_CLOUD_LOCATION") or "global",
-            credentials=credentials,
-            http_options=types.HttpOptions(api_version="v1", timeout=25000),
-        ) as client:
+        if provider == "developer":
+            client_options = {"vertexai": False, "api_key": api_key,
+                              "http_options": types.HttpOptions(api_version="v1beta", timeout=25000)}
+        else:
+            client_options = {"vertexai": True, "project": _chef_setting("GOOGLE_CLOUD_PROJECT"),
+                              "location": _chef_setting("GOOGLE_CLOUD_LOCATION") or "global",
+                              "credentials": credentials,
+                              "http_options": types.HttpOptions(api_version="v1", timeout=25000)}
+        model = _chef_setting("COOKALONG_CHEF_MODEL") or ("gemini-3.5-flash-lite" if provider == "developer" else "gemini-2.5-flash")
+        generation_options = {"system_instruction": INSTRUCTIONS, "max_output_tokens": 300}
+        if model.startswith("gemini-2.5-"):
+            generation_options["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
+        with genai.Client(**client_options) as client:
             response = client.models.generate_content(
-                model=_chef_setting("COOKALONG_CHEF_MODEL") or "gemini-2.5-flash",
+                model=model,
                 contents=content,
-                config=types.GenerateContentConfig(
-                    system_instruction=INSTRUCTIONS,
-                    max_output_tokens=300,
-                    thinking_config=types.ThinkingConfig(thinking_budget=0),
-                ),
+                config=types.GenerateContentConfig(**generation_options),
             )
     except errors.APIError as exc:
         raise CloudChefError(f"http_{exc.code}") from exc
@@ -176,7 +184,8 @@ def ask(question: str, raw_context: object, saved_recipes: list[dict[str, object
         for item in raw_history[-6:]:
             if isinstance(item, dict) and item.get("role") in {"user", "assistant"}:
                 history.append({"role": item["role"], "text": str(item.get("text", ""))[:500]})
-    project_available = bool(_chef_setting("GOOGLE_CLOUD_PROJECT"))
+    provider = (_chef_setting("COOKALONG_CHEF_PROVIDER") or "vertex").lower()
+    project_available = bool(_chef_setting("GOOGLE_CLOUD_PROJECT")) or provider != "vertex"
     cloud_error = None
     if project_available:
         try:
@@ -186,10 +195,16 @@ def ask(question: str, raw_context: object, saved_recipes: list[dict[str, object
             cloud_error = exc.code
             answer = grounded_answer(question, context, passages)
             if camera_jpeg and re.search(r"\b(see|look|camera|visible)\b", question, re.IGNORECASE):
-                if cloud_error in {"http_401", "credentials"}:
-                    answer = "Gemini needs Google Cloud credentials on the Pi before I can describe the camera."
+                if cloud_error == "api_key_missing":
+                    answer = "Set a Gemini Developer API key in the Pi's private Chef configuration before I can describe the camera."
+                elif cloud_error == "provider_invalid":
+                    answer = "Choose developer or vertex as the Chef provider in the Pi's private configuration."
+                elif cloud_error in {"http_401", "credentials"}:
+                    answer = "Gemini needs valid credentials or an API key on the Pi before I can describe the camera."
                 elif cloud_error == "http_403":
-                    answer = "Gemini cannot access this project. Check Cloud Billing, the Vertex AI API, and the service account's Vertex AI User role."
+                    answer = ("Gemini Developer API access was denied. Check the API key restrictions, Generative Language API, and project eligibility."
+                              if provider == "developer" else
+                              "Gemini cannot access this project. Check Cloud Billing, the Vertex AI API, and the service account's Vertex AI User role.")
                 elif cloud_error == "http_429":
                     answer = "Gemini is at a project quota or rate limit right now. Check Vertex AI quotas and try again."
                 elif cloud_error == "sdk_missing":
@@ -202,4 +217,4 @@ def ask(question: str, raw_context: object, saved_recipes: list[dict[str, object
     else:
         answer = grounded_answer(question, context, passages)
         mode = "local-retrieval"
-    return {"answer": answer, "mode": mode, "camera_used": mode == "cloud-vision", "cloud_error": cloud_error, "sources": [{"recipe": item["title"], "step": item["step"]} for item in passages]}
+    return {"answer": answer, "mode": mode, "provider": provider, "camera_used": mode == "cloud-vision", "cloud_error": cloud_error, "sources": [{"recipe": item["title"], "step": item["step"]} for item in passages]}

@@ -1,21 +1,22 @@
 :root {
-  --page: #f4efe6;
-  --ink: #1c261e;
-  --body: #425047;
-  --muted: #635f56;
-  --accent: #315039;
-  --accent-hover: #24402c;
-  --lime: #d2eb9c;
+  --page: #f4f0e7;
+  --paper: #fffdf8;
+  --ink: #142018;
+  --body: #657067;
+  --muted: #657067;
+  --accent: #285f47;
+  --accent-hover: #1f4d39;
+  --lime: #c9ef79;
   --camera: #151b16;
-  --cream: #f4efe6;
+  --cream: #f4f0e7;
   --mono: "IBM Plex Mono", ui-monospace, monospace;
   --sans: "Instrument Sans", Arial, sans-serif;
   --serif: Fraunces, Georgia, serif;
 }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
-body { margin: 0; background: var(--page); color: var(--ink); font-family: var(--sans); }
+html { height: 100%; scroll-behavior: smooth; }
+body { height: 100%; margin: 0; overflow: hidden; background: var(--page); color: var(--ink); font-family: var(--sans); }
 button, a { -webkit-tap-highlight-color: transparent; }
 button { font: inherit; cursor: pointer; }
 a { color: inherit; text-decoration: none; }
@@ -23,7 +24,8 @@ a:focus-visible, button:focus-visible { outline: 3px solid #789d52; outline-offs
 [hidden] { display: none !important; }
 
 .page-shell {
-  min-height: 100dvh;
+  height: 100dvh;
+  min-height: 0;
   padding: 32px;
   display: grid;
   grid-template-rows: 44px minmax(0, 1fr) 20px;
@@ -42,30 +44,29 @@ a:focus-visible, button:focus-visible { outline: 3px solid #789d52; outline-offs
 .landing-grid {
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(140px, 1fr) minmax(0, 1024px) minmax(140px, 1fr);
-  gap: 24px;
+  grid-template-columns: minmax(180px, 220px) minmax(0, 1024px) minmax(180px, 220px);
+  justify-content: center;
+  gap: clamp(20px, 2vw, 40px);
   align-items: center;
 }
-.story { display: flex; flex-direction: column; gap: 40px; min-width: 0; padding-left: 42px; }
-.story-left { transform: translateX(24px); }
-.story-right { transform: translateX(32px); padding-left: 57px; }
+.story { display: flex; flex-direction: column; gap: 40px; min-width: 0; }
 .story-block { max-width: 220px; }
 .story-label { margin: 0 0 14px; color: var(--muted); font: 500 12px/1.3 var(--mono); letter-spacing: .08em; }
 .story h2 { margin: 0 0 12px; font: 500 24px/1.2 var(--serif); letter-spacing: -.015em; }
 .story-right h2 { font-size: clamp(19px, 1.5vw, 22px); }
 .story-block > p:last-child { margin: 0; color: var(--body); font-size: 14px; line-height: 1.55; }
 
-.centerpiece { display: flex; flex-direction: column; align-items: center; gap: 28px; min-width: 0; }
+.centerpiece { height: 100%; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; min-width: 0; }
 .camera-view {
-  width: 100%; aspect-ratio: 16 / 9; position: relative; overflow: hidden;
+  flex: 0 1 auto; width: min(100%, calc((100dvh - 276px) * 16 / 9)); max-width: 100%; min-height: 0; aspect-ratio: 16 / 9; position: relative; overflow: hidden;
   border-radius: 20px; background: var(--camera);
   box-shadow: 0 24px 55px rgba(17, 31, 19, .2), 0 4px 12px rgba(17, 31, 19, .12);
   isolation: isolate;
 }
 .camera-view.thermal { background: #1f1411; }
-.feed { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.feed { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 #thermalCanvas { object-fit: contain; image-rendering: pixelated; }
-.camera-view.overlay #thermalCanvas { object-fit: cover; image-rendering: auto; }
+.camera-view.overlay #thermalCanvas { object-fit: contain; image-rendering: auto; }
 .camera-placeholder { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; color: #b2b4ac; }
 .camera-placeholder svg { width: 52px; height: 52px; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .camera-placeholder span, .live-pill, .camera-status, .mode-switch { font: 500 12px/1 var(--mono); letter-spacing: .08em; }
@@ -100,26 +101,19 @@ a:focus-visible, button:focus-visible { outline: 3px solid #789d52; outline-offs
 .phone-link button { min-height: 34px; padding: 0 12px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 600; }
 .phone-dialog .phone-hint { font-size: 12px !important; }
 
-@media (max-width: 1199px) {
-  .page-shell { min-height: 100dvh; grid-template-rows: 44px auto 20px; }
-  .landing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 42px 32px; }
-  .centerpiece { grid-column: 1 / -1; grid-row: 1; }
-  .story { align-self: start; flex-direction: row; gap: 28px; padding-left: 0; }
-  .story-right { padding-left: 0; }
-  .story-right h2 { font-size: 24px; }
-  .story-left, .story-right { transform: none; }
-  .story-block { flex: 1; max-width: none; }
+@media (max-width: 1499px) {
+  .landing-grid { grid-template-columns: minmax(0, 1fr); }
+  .story { display: none; }
+  .centerpiece { grid-column: 1; }
 }
 @media (max-width: 680px) {
-  .page-shell { padding: 20px; gap: 24px; grid-template-rows: auto auto 20px; }
-  .site-header { align-items: flex-start; flex-wrap: wrap; gap: 19px; }
-  .site-nav { width: 100%; justify-content: space-between; gap: 12px; }
+  .page-shell { padding: 16px; gap: 14px; grid-template-rows: auto minmax(0, 1fr) 16px; }
+  .site-header { gap: 12px; }
+  .brand { font-size: 22px; }
+  .brand svg { width: 28px; height: 28px; }
+  .site-nav { gap: 14px; }
   .site-nav a { font-size: 13px; }
-  .landing-grid { grid-template-columns: minmax(0, 1fr); gap: 42px; }
-  .centerpiece { grid-column: 1; }
-  .story { flex-direction: column; gap: 27px; }
-  .story h2 { font-size: 23px; }
-  .story-block { max-width: 380px; }
+  .centerpiece { gap: 14px; }
   .camera-view { border-radius: 14px; }
   .live-pill, .mode-switch { top: 14px; }
   .live-pill { left: 14px; }
@@ -130,7 +124,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid #789d52; outline-offs
   .bottom-left { bottom: 14px; left: 14px; }
   .bottom-right { bottom: 14px; right: 14px; }
   .camera-status { bottom: 17px; font-size: 9px; }
-  .talk-button { min-height: 56px; padding: 0 25px; font-size: 16px; }
+  .talk-button { min-height: 50px; padding: 0 25px; font-size: 16px; }
   .site-footer { font-size: 10px; }
   .site-footer span:last-child { font-size: 10px; }
 }

@@ -21,3 +21,8 @@ calibration/still-water/
 .coverage
 .pytest_cache/
 .mypy_cache/
+
+# Private demo source footage and work-in-progress edits.
+media/source/
+media/exports/
+media/edit-plan.json

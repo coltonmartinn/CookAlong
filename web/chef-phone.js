@@ -71,17 +71,19 @@ async function ask(question) {
     const data = await response.json();
     pending.textContent = data.answer;
     const cloudNotes = {
-      http_401: 'Google Cloud credentials needed',
-      http_403: 'Check project billing, Vertex AI API, and access',
+      http_401: 'Gemini credentials or API key needed',
+      http_403: data.provider === 'developer' ? 'Check API key restrictions and Developer API project eligibility' : 'Check project billing, Vertex AI API, and access',
       http_429: 'Gemini project quota or rate limit',
       credentials: 'Google Cloud credentials needed',
       sdk_missing: 'Gemini SDK needs installing on the Pi',
       connection: 'Pi could not reach Gemini',
+      api_key_missing: 'Set a server-side Gemini Developer API key on the Pi',
+      provider_invalid: 'Choose developer or vertex in the Pi Chef configuration',
     };
     const note = data.camera_used ? 'Used a fresh stove image and available heat data'
       : data.cloud_error ? (cloudNotes[data.cloud_error] || `Cloud chef request failed: ${data.cloud_error}`)
       : data.mode === 'cloud-text' ? 'Camera unavailable · answered with text context'
-      : 'Local guidance · Gemini project not configured';
+      : 'Local guidance · cloud Chef not configured';
     const small = document.createElement('small'); small.textContent = note; pending.append(small);
     history.push({role:'user',text:question},{role:'assistant',text:data.answer});
     if (history.length > 12) history.splice(0,history.length-12);

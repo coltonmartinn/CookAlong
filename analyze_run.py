@@ -52,6 +52,23 @@ def centered_roi_indices(
     return indices, center
 
 
+def cooktop_calibration(document: dict) -> dict:
+    """Use burner-plane points for analysis, including versioned documents."""
+    if "profiles" in document:
+        document = document["profiles"].get("cooktop", {})
+    points = document.get("points", [])
+    if not points:
+        raise ValueError("Analysis requires a cooktop calibration with named burner points; a pan-only profile is insufficient")
+    for point in points:
+        coordinates = point.get("thermal", [])
+        if (not isinstance(point.get("name"), str) or not point["name"].strip()
+                or len(coordinates) != 2
+                or not all(isinstance(value, (int, float)) and math.isfinite(value) for value in coordinates)
+                or not (0 <= coordinates[0] < 32 and 0 <= coordinates[1] < 24)):
+            raise ValueError("Cooktop burner points need a name and finite coordinates inside the 32x24 thermal frame")
+    return document
+
+
 def infer_burner(frames: list[list[float]], calibration: dict, radius: float) -> tuple[dict, dict[str, float]]:
     baseline_count = min(60, max(1, len(frames) // 10))
     scores = {}
@@ -85,7 +102,7 @@ def analyze(run: Path, calibration_path: Path, burner: str | None, radius: float
     frames = [record["temperatures_c"] for record in thermal_records]
     if any(len(frame) != 768 for frame in frames):
         raise ValueError("Run contains an incomplete thermal frame")
-    calibration = json.loads(calibration_path.read_text())
+    calibration = cooktop_calibration(json.loads(calibration_path.read_text()))
     selected, burner_scores = infer_burner(frames, calibration, radius)
     burner_selection = "automatic inference"
     if burner:
