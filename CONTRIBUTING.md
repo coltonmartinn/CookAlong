@@ -14,6 +14,11 @@ python3 -m venv .venv
 
 This setup runs hardware-independent tests without installing Pi drivers. Chromium enables the browser checks; missing Chromium produces explicit skips. To work with camera frames or the actual device, use the Pi requirements and installation guide in `docs/usage.md`.
 
+Browser checks wait for their explicit UI assertion signal and close the
+isolated browser afterward. They do not depend on Chromium becoming idle while
+the app's background polling continues. Test traffic to remote HTTP services is
+blocked.
+
 Keep changes focused. Explain the observed problem, resulting behavior, and validation in the pull request. For calibration or detection changes, include the test setup and failure cases. State whether a result uses recorded data, synthetic data, or live hardware. CI tests software behavior; it does not certify cooking performance.
 
 ## Interface and data

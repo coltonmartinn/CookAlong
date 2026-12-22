@@ -1,4 +1,5 @@
 # Hardware-independent unit tests. Chromium is optional for browser checks.
 -r requirements-analysis.txt
+-r requirements-media.txt
 # QR encoder/decoder integration check; matches the runtime OpenCV build.
 opencv-python==4.11.0.86

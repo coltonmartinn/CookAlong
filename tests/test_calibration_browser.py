@@ -1,8 +1,7 @@
-import shutil
-import subprocess
-import tempfile
 import unittest
 from pathlib import Path
+
+from tests.browser_support import run_browser_assertion
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,35 +60,11 @@ setTimeout(() => {
 
 class CalibrationBrowserTests(unittest.TestCase):
     def test_baseline_progress_warns_early_and_captures_when_ready(self) -> None:
-        chromium = shutil.which("chromium") or shutil.which("chromium-browser")
-        if not chromium:
-            self.skipTest("Chromium is not installed")
-
         markup = (WEB / "index.html").read_text()
         markup = markup.replace("</body>", f"<script>{CALIBRATION_TEST_SCRIPT}</script></body>")
-        test_page = None
-        try:
-            with tempfile.NamedTemporaryFile(
-                mode="w", suffix=".html", prefix=".calibration-browser-test-", dir=WEB, delete=False,
-            ) as page:
-                page.write(markup)
-                test_page = Path(page.name)
-            with tempfile.TemporaryDirectory(prefix="cookalong-calibration-chromium-") as profile:
-                result = subprocess.run(
-                    [
-                        chromium, "--headless=new", "--no-sandbox", "--disable-gpu",
-                        "--disable-dev-shm-usage", "--disable-breakpad",
-                        "--allow-file-access-from-files", f"--user-data-dir={profile}",
-                        "--virtual-time-budget=3000", "--dump-dom", test_page.as_uri(),
-                    ],
-                    capture_output=True, text=True, timeout=30, check=False,
-                )
-        finally:
-            if test_page:
-                test_page.unlink(missing_ok=True)
+        markup = run_browser_assertion(markup, "data-calibration-test", "")
+        self.assertIn('data-calibration-test="pass"', markup)
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('data-calibration-test="pass"', result.stdout, result.stderr)
 
 
 if __name__ == "__main__":

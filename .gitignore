@@ -21,6 +21,7 @@ calibration/still-water/
 .coverage
 .pytest_cache/
 .mypy_cache/
+web/.browser-assertion-*.html
 
 # Private demo source footage and work-in-progress edits.
 media/source/
