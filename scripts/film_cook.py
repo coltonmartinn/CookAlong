@@ -72,12 +72,23 @@ def main():
             metadata["recording_started_at_unix"] = time.time()
             (args.output / "capture.json").write_text(json.dumps(metadata, indent=2) + "\n")
             print(f"RECORDING {run_id} -> {args.output}", flush=True)
+            screenshot_failures = 0
+            consecutive_screenshot_failures = 0
             try:
                 while not stopped and time.monotonic() - start < args.duration:
-                    browser.screenshot(args.output / f"screen-{count:06d}.png")
                     state = browser.evaluate("({context:chefContext(),stage_source:stageSource,automatic_stage_changes:automaticStageChanges,manual_stage_corrections:manualStageCorrections})")
                     sample = {"sequence": count, "elapsed_seconds": time.monotonic() - start,
                               "captured_at_unix": time.time(), **state}
+                    if consecutive_screenshot_failures < 3:
+                        try:
+                            browser.screenshot(args.output / f"screen-{count:06d}.png")
+                            consecutive_screenshot_failures = 0
+                        except TimeoutError:
+                            screenshot_failures += 1
+                            consecutive_screenshot_failures += 1
+                            sample["screenshot_error"] = "Chromium screenshot timed out; actual UI context retained"
+                    else:
+                        sample["screenshot_error"] = "Screenshots disabled after repeated timeouts; actual UI context retained"
                     with (args.output / "ui.jsonl").open("a") as stream:
                         stream.write(json.dumps(sample, separators=(",", ":")) + "\n")
                     count += 1
@@ -85,6 +96,7 @@ def main():
                         print(json.dumps(sample), flush=True)
                     browser.wait(max(0, start + count * args.interval - time.monotonic()))
             finally:
+                metadata["screenshot_timeouts"] = screenshot_failures
                 if status().get("run_id") == run_id:
                     browser.evaluate("stopRun()")
     finally:

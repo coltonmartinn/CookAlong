@@ -1,5 +1,40 @@
 # Results and limitations
 
+## December 22 demonstration
+
+The [new numeric example](../examples/boiling-demo/README.md) preserves the
+actual UI estimates and separately reported operator observations from the
+recorded demonstration. This run demonstrates integration and exposes a weak
+baseline; it does **not** establish accurate boiling prediction.
+
+| Observation | Approximate result |
+| --- | --- |
+| Operator-reported heat-on to rolling boil | 19 min 19 s |
+| Comparison checkpoint | First reliable ETA at least 60 s after the heat-on report |
+| Displayed ETA at that checkpoint | 4 min 55 s remaining |
+| Time from checkpoint to operator's boil report | 18 min 12 s |
+| ETA relative to that reported outcome | About 13 min 17 s early |
+| First sampled UI “Boiling” state | About 10 min 41 s before the operator's boil report |
+| Recorded UI context samples | 770 (~0.67 Hz) |
+| Primary raw RGB/thermal samples | 9,441 (~8 HTTP samples/s; not a count of distinct exposures) |
+| Continuation raw samples | 1,098, overlapping the primary capture and covering the boil report/cooling |
+
+![Actual ETA, surface estimate, and app stage against operator reports](assets/boiling-demo-results.png)
+
+Report times are message receipt times, not instrumented transitions. RGB
+framing changed during the take, so the saved spatial alignment must not be
+assumed valid throughout. A headless screenshot timeout ended UI sampling about
+87 seconds before the rolling-boil report; overlapping raw recording continued.
+No manual cooking-stage corrections were made. These limitations are part of
+the published example, and prevent treating the numeric differences as an
+isolated estimate of algorithm accuracy.
+
+The phone Chef returned a genuine image-based answer through the Gemini
+Developer API. Its recorded question uses text input; a real phone voice clip
+is deferred. In a separate preflight, the model described the water-filled pot
+as “empty.” Reflective cookware and a single still frame can hide important
+details; successful API integration does not establish reliable visual judgment.
+
 ## Included experiment
 
 The repository includes a numeric export from the saved session `20260714-185038_still-water`. See [the example](../examples/heating-run/README.md) for provenance and plotting commands. These observations come from existing saved files, not a new hardware acceptance test.

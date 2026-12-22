@@ -2,12 +2,18 @@
 
 ## Current capture status
 
-The December 22 water-heating take was cancelled by the owner because the RGB
-and thermal cameras were not calibrated. Its raw files remain private under
-ignored `media/source/`, with a do-not-publish note. It must not be used as
-aligned-overlay evidence or a cooking-performance demonstration. Capture a new
-take after physical alignment is completed and verified. The historical numeric
-example is a separate experiment, with its own provenance and limitations.
+The initial December 22 water-heating take was cancelled because the cameras
+were not calibrated. It remains private with a do-not-publish note and is excluded.
+A later take after owner recalibration supplies the published demonstration.
+It exposed early estimates, RGB framing drift, and a screenshot timeout; these
+are retained in the [results](results.md). Overlapping raw capture covered the
+operator's rolling-boil report and cooling after the UI capture ended.
+
+The final edit is about 66 seconds. It combines actual RGB footage, a labeled
+UI still, time-compressed UI captures, an actual text Chef response shown as a
+cropped still, and a labeled post-run plot. It is silent, acceleration is marked,
+and no sensor values or responses are fabricated. The owner is adding hardware
+photos, exact purchase details, and real phone voice footage separately.
 
 ## Capture tooling
 
@@ -37,6 +43,14 @@ routes in the bridge. It logs the actual `chefContext()` output, displayed ETA,
 stage source, and manual/automatic correction counts next to timestamped screen
 captures. Its paired backend run stays under ignored `runs/`. Ctrl-C or SIGTERM
 stops only the run the script created. It sends no cloud questions.
+
+`encode_capture.py` reconstructs UI or RGB clips from actual sample intervals,
+without motion interpolation. `--speed` can compress a source clip before
+encoding; carry that factor into the editor's `source_speed` field so the final
+badge and VTT disclose the effective playback speed. Labeled UI/Chef stills and
+post-run analysis use a custom segment `label`. The example plan is illustrative;
+the published export uses reviewed real sources and the captioned still holds
+described above.
 
 `capture_showcase.py --page phone --file-bridge --chef-question "..."` is a
 separate opt-in that sends one explicitly authorized question and fresh stove

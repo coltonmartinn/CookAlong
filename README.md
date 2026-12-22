@@ -2,15 +2,23 @@
 
 **Two cameras. One cooktop. A local cooking assistant built on Raspberry Pi.**
 
+[![Software tests](https://github.com/coltonmartinn/CookAlong/actions/workflows/tests.yml/badge.svg)](https://github.com/coltonmartinn/CookAlong/actions/workflows/tests.yml)
+
 CookAlong brings a visible-light camera and a 32 × 24 thermal camera into one local web interface. Align the cameras, watch temperature trends, follow cooking steps, and save paired RGB/thermal sessions for analysis. An optional cloud Chef can answer questions using recipe context and a fresh stove image.
 
 **Status: experimental alpha.** CookAlong does not control the stove. Stay with the stove and independently verify food temperature and doneness.
 
 [Build the hardware](docs/hardware.md) · [Screenshots](docs/gallery.md) · [Engineering](docs/architecture.md) · [Results](docs/results.md) · [Contribute](CONTRIBUTING.md)
 
-![CookAlong desktop Kitchen view displaying the real RGB camera feed](docs/assets/kitchen-desktop.png)
+![CookAlong displaying a real water-heating session with RGB and thermal overlay and an experimental ETA](docs/assets/cooking-overlay.png)
 
-*Actual interface and RGB feed, captured on the development Pi before the latest recalibration. This screenshot does not demonstrate an aligned overlay. [Capture details and mobile view](docs/gallery.md).*
+*Actual prototype UI during heating. This run exposed early boiling cues and framing drift; the [full results](docs/results.md) document both. [More screenshots](docs/gallery.md).*
+
+## Watch the hardware demonstration
+
+[![Watch the captioned CookAlong demonstration](docs/assets/demo-poster.jpg)](https://coltonmartinn.github.io/CookAlong/demo/)
+
+**[Watch the ~66-second demo and explore the data](https://coltonmartinn.github.io/CookAlong/demo/).** Real sensor footage, disclosed UI snapshots, a genuine text Chef interaction, and post-run analysis. Accelerated footage is labeled; the export is silent. Phone voice footage and hardware photos will be added separately by the owner.
 
 ## Explore without buying hardware
 
@@ -30,9 +38,9 @@ Open **http://localhost:8096/demo/**. This is a numeric explorer, not a replay o
 
 *A real saved heating run: 2,184 recorded frame pairs over about 36 minutes. The chart compares thermal features with operator-provided labels; it is not an accuracy benchmark. [Data and reproduction instructions](examples/heating-run/README.md).*
 
-Desktop and mobile screenshots are included. Hardware photos and exact purchase details will be added by the owner. The cameras have since been recalibrated; a new cooking video awaits verification and recording. An earlier uncalibrated take was cancelled and excluded. See the [capture tools and plan](docs/demo-production.md).
+The new [demo dataset](examples/boiling-demo/README.md) makes the current limitations reproducible: the ETA and boil cue were early, and camera framing changed during the take. It is one prototype run, not an accuracy benchmark. Hardware photos and exact purchase details are pending. See the [capture tools and edit notes](docs/demo-production.md).
 
-## What works
+## What is implemented
 
 - **RGB, thermal, side-by-side, and overlay views** in a browser, with thermal pixel inspection and sensor health.
 - **Two alignment profiles:** four cooktop points or nine pan-surface points, with homography fitting, residual correction, and verification metrics.
@@ -117,6 +125,8 @@ Tests use injected sensor implementations for hardware-independent checks. Brows
 ```
 
 Run device acceptance with no active cooking session; it starts and stops a smoke recording. See [CONTRIBUTING](CONTRIBUTING.md), [the roadmap](docs/roadmap.md), and [release preparation](docs/release.md).
+
+Useful contribution starting points: [framing-change detection](https://github.com/coltonmartinn/CookAlong/issues/2), [whole-session ETA evaluation](https://github.com/coltonmartinn/CookAlong/issues/3), and [reproducible hardware details](https://github.com/coltonmartinn/CookAlong/issues/4).
 
 **Verified on the development Pi:** 84 software tests pass, including Chromium checks; both sensors pass acquisition checks and a one-frame recording smoke test. These checks do not validate the current physical alignment or cooking detection accuracy. See [validation details](docs/validation.md).
 

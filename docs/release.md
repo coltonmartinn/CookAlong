@@ -7,7 +7,7 @@ The local package is prepared for an open-source alpha; publication and hardware
 - Confirm ownership/permission for contributed code and selected media. MIT covers the original project; preserve third-party notices.
 - Run `python3 -m unittest discover -s tests -v` in the documented development environment and inspect skips/failures. CI is not a live cooking test.
 - Run `./scripts/verify_install.sh --hardware` on the completed mount with no active cook. This creates a smoke recording and restarts no installation by itself.
-- Complete exact module SKUs, cost dates, mounting measurements, and new calibration metrics in `hardware.md`.
+- Confirm exact module SKUs, prices, and mounting measurements when available. For this alpha, the owner has deferred those details and photos; retain explicit pending entries instead of a verified shopping cart or total-cost claim.
 - Review the captioned video and screenshots. Disclose cuts, speed changes, manual corrections, cloud use, and any failed cues that affect the interpretation.
 - Review the working tree and full Git history for credentials, personal household images, private deployment details, and files accidentally tracked before ignore rules existed. Ignore rules do not remove past commits. Rotate any exposed credential and resolve affected history before public release.
 - Keep `.chef.env`, cloud credential files, full recordings, personal runs, feedback, and per-install calibration private. This documentation pass is not a completed history/secret audit.
@@ -28,4 +28,7 @@ Profile project text:
 
 > **CookAlong** — Built a Raspberry Pi cooking assistant combining RGB and thermal cameras, geometric alignment, guided cooking, and paired sensor recording. Includes a captioned hardware demo, build documentation, and reproducible analysis of a real cooking session.
 
-Use that wording once the demo and build evidence have actually been completed. No remote publication, visibility change, tag, or release has been performed by preparing these files.
+Use that wording only when the described evidence exists. For the current alpha,
+describe the Chef segment as a text interaction and the hardware recording as
+an integration/failure-analysis demonstration. Phone voice footage and build
+photos remain deferred. Software checks do not certify cooking accuracy.

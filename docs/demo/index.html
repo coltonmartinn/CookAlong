@@ -14,6 +14,15 @@ button{font:inherit;background:#cee99c;color:#14251b;border:0;border-radius:8px;
 <p class="eyebrow">Raspberry Pi · RGB + thermal · experimental alpha</p>
 <h1>A closer look at<br>what’s cooking.</h1>
 <p>A local cooking assistant that brings two camera views, geometric alignment, guided steps, and paired sensor recording into one browser.</p>
+<section aria-labelledby="video-heading"><h2 id="video-heading">Recorded water-heating demonstration</h2>
+<p class="panel">About 66 seconds: real sensor footage, labeled UI/Chef stills, and post-run analysis. Playback acceleration is labeled; source audio is omitted. Exact parts and build photos are pending.</p>
+<video id="demo" controls playsinline preload="metadata" poster="../assets/demo-poster.jpg" aria-label="Captioned recording of the real CookAlong hardware">
+<source src="../assets/demo.mp4" type="video/mp4">
+<track kind="captions" label="English annotations" srclang="en" src="../assets/demo.vtt">
+Your browser cannot play this video. <a href="../assets/demo.mp4">Download the MP4.</a>
+</video>
+<p>This page uses included static assets and numeric data. It does not connect to a stove or cloud account.</p>
+</section>
 <section aria-labelledby="explorer-heading" class="panel"><small>Explore without the hardware</small><h2 id="explorer-heading">Scrub through a real heating experiment</h2>
 <p>Inspect 2,184 records from the July 14 experiment. These are saved thermal region features and operator annotations. This is a numeric explorer; it does not replay camera footage or predict cooking stages.</p>
 <p id="replayStatus" role="status">Loading the included numeric export…</p>
@@ -25,16 +34,9 @@ button{font:inherit;background:#cee99c;color:#14251b;border:0;border-radius:8px;
 <dl><div><dt>Elapsed</dt><dd><output id="elapsed"></output></dd></div><div><dt>Region median</dt><dd><output id="median"></output></dd></div><div><dt>Heating slope</dt><dd><output id="slope"></output></dd></div><div><dt>Operator annotation</dt><dd><output id="annotation"></output></dd></div></dl>
 </div><p>Manual rear-right burner selection. Surface readings are affected by region placement, reflections, and emissivity. Annotations are not automatic detections or independent temperature measurements.</p>
 </section>
-<section><h2>The interface, on real hardware</h2><div class="shot-grid"><figure><img src="../assets/kitchen-desktop.png" alt="CookAlong desktop Kitchen view showing the actual RGB cooktop feed."><figcaption>Actual RGB feed. RGB/thermal alignment is awaiting recalibration; no overlay performance is claimed.</figcaption></figure><figure class="mobile-shot"><img src="../assets/cook-mobile.png" alt="CookAlong water cooking flow displayed at a phone viewport before starting a session."><figcaption>Mobile browser viewport, before starting a cooking session. This is a UI screenshot, not a completed cooking demonstration.</figcaption></figure></div></section>
-<section aria-labelledby="video-heading"><h2 id="video-heading">Calibrated cooking demo</h2>
-<p id="pending" class="panel">The cameras have been recalibrated. A new cooking recording awaits overlay verification and capture. Build photos and exact purchase details will be added separately by the owner.</p>
-<video id="demo" controls playsinline preload="metadata" hidden aria-label="Captioned recording of the real CookAlong hardware">
-<source src="../assets/demo.mp4" type="video/mp4">
-<track kind="captions" label="English annotations" srclang="en" src="../assets/demo.vtt">
-Your browser cannot play this video. <a href="../assets/demo.mp4">Download the MP4.</a>
-</video>
-<p>This page uses included static assets and numeric data. It does not connect to a stove or cloud account.</p>
-</section>
+<section><h2>The interface, on real hardware</h2><div class="shot-grid"><figure><img src="../assets/cooking-overlay.png" alt="CookAlong showing an actual thermal overlay and experimental ETA during water heating."><figcaption>Actual app snapshot. The run exposed an early ETA and later framing drift; these are documented below.</figcaption></figure><figure class="mobile-shot"><img src="../assets/chef-phone.png" alt="Phone Chef page displaying an actual Gemini answer to a text question about recognizing a rolling boil."><figcaption>Genuine text question and image-based Gemini response. Actual phone voice footage will be added separately.</figcaption></figure></div></section>
+
+<section><h2>What this run taught us</h2><img src="../assets/boiling-demo-results.png" alt="Actual UI temperature estimates, remaining-time predictions, and automatic stages compared with separately reported operator observations."><p>The ETA and boiling cue were early. RGB framing also drifted during the take, and a late UI screenshot timeout required a raw-recording continuation. Report times are approximate; this is one prototype run, not an accuracy benchmark.</p><p><a href="https://github.com/coltonmartinn/CookAlong/blob/main/examples/boiling-demo/README.md">Data, comparison rule, and limitations ↗</a></p></section>
 <div class="grid">
 <article class="panel"><small>01 / Capture</small><h2>Two views of one cooktop</h2><p>A CSI camera and 32 × 24 MLX90640 thermal sensor share a local Raspberry Pi server.</p></article>
 <article class="panel"><small>02 / Align</small><h2>Make the geometry visible</h2><p>Cooktop and pan profiles account for perspective, with verification metrics and explicit mounting assumptions.</p></article>

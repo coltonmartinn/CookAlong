@@ -49,6 +49,8 @@ data. An initial uncalibrated demo take was cancelled and excluded. The owner
 has since recalibrated the cameras, and the server now holds a versioned
 four-point cooktop profile. Verify the overlay at independent positions before
 presenting aligned-overlay performance or evaluating region-based cooking cues.
+The subsequent water-heating recording showed RGB framing drift. Its cause was
+not determined; recheck the mount and calibration before the next session.
 
 1. With the cooktop off and cool, assemble and photograph the mount away from the cooking area. Record the exact modules and connectors.
 2. Mount the cameras rigidly with a shared useful field of view. Follow the stove/hood manufacturer's clearance instructions; keep electronics and cables clear of heat, steam, grease, cookware, and ventilation paths. No universal mounting height has been validated for this build.

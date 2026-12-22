@@ -1,0 +1,63 @@
+{
+  "source": "Real CookAlong UI and independently reported observations, December 22, 2026",
+  "ui_samples": 770,
+  "reported_boil_seconds_after_heat_report": 1158.904,
+  "operator_events": [
+    {
+      "label": "heat-on",
+      "seconds_since_heat_report": 0.0
+    },
+    {
+      "label": "simmer",
+      "seconds_since_heat_report": 690.739
+    },
+    {
+      "label": "rolling-boil",
+      "seconds_since_heat_report": 1158.904
+    },
+    {
+      "label": "heat-off",
+      "seconds_since_heat_report": 1174.193
+    }
+  ],
+  "checkpoint_rule": "First reliable UI ETA at least 60 seconds after the heat-on report; defined before the boil observation",
+  "timing_limitation": "Operator event times are message receipt times, not independently instrumented transitions. ETA samples and screenshots are not hardware synchronized.",
+  "scope": "One supervised run; not an accuracy or generalization benchmark.",
+  "automatic_stage_changes_reported_by_ui": 19,
+  "ui_capture_ended_before_operator_boil_report_seconds": 86.575,
+  "capture_limitations": {
+    "rgb_framing_changed": true,
+    "note": "RGB framing shifted vertically during the take; part of the pot is out of frame late. The cause was not determined. Do not assume the original spatial alignment remained valid throughout the run.",
+    "ui_capture_ended_after_screenshot_timeout": true,
+    "ui_capture_note": "Headless Chromium screenshot capture timed out. The last UI sample precedes the operator boil report by about 87 seconds; overlapping raw RGB/thermal capture continued through the report and cooling."
+  },
+  "manual_stage_corrections_reported_by_ui": 0,
+  "instruction_navigation": "An instruction was advanced manually after the heat-on report. This did not set the cooking-stage label or ETA.",
+  "first_ui_boiling_seconds_after_heat_report": 517.948,
+  "first_ui_boiling_minus_operator_boil_report_seconds": -640.956,
+  "checkpoint": {
+    "seconds_since_heat_report": 66.63,
+    "region_surface_estimate_c": 41.6,
+    "eta_seconds": 295,
+    "signal_reliable": true,
+    "stage": "Still",
+    "stage_source": "automatic",
+    "observed_remaining_seconds": 1092.274,
+    "eta_minus_reported_remaining_seconds": -797.274
+  },
+  "ui_sample_rate_hz": 0.67,
+  "raw_capture": {
+    "samples": 9441,
+    "failed_samples": 0,
+    "unhealthy_thermal_samples": 0,
+    "stale_thermal_samples_over_750ms": 0,
+    "note": "HTTP sampling rate is not a count of distinct hardware exposures; latest frames can repeat.",
+    "sample_rate_hz": 8.0
+  },
+  "continuation_capture": {
+    "samples": 1098,
+    "failed_samples": 0,
+    "purpose": "Overlapping RGB/thermal continuation covering the boil report and cooling after the timed UI capture ended.",
+    "sample_rate_hz": 8.0
+  }
+}

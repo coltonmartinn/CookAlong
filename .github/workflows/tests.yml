@@ -26,4 +26,6 @@ jobs:
       - run: python -m pip install -r requirements-dev.txt
       - run: sudo apt-get update && sudo apt-get install -y libgl1 libglib2.0-0
       - run: python -m unittest discover -s tests -v
-      - run: python scripts/plot_example.py --output /tmp/cookalong-example.png
+      - run: python scripts/plot_example.py --output /tmp/cookalong-example.png --replay-output /tmp/cookalong-replay.js
+      - run: python scripts/analyze_demo.py --data examples/boiling-demo --output /tmp/cookalong-demo.png
+      - run: python scripts/audit_release.py

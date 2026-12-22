@@ -4,7 +4,7 @@ CookAlong is an experimental RGB/thermal cooking assistant. Useful contributions
 
 ## Development
 
-Use Python 3.11 or newer:
+The current CI matrix tests Python 3.11 and 3.12:
 
 ```bash
 python3 -m venv .venv

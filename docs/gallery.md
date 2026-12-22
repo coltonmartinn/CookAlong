@@ -2,8 +2,28 @@
 
 These are screenshots of the actual CookAlong UI with real sensor responses on
 December 22, 2026. No sensor values or cooking results were generated for them.
-These captures preceded the latest RGB/thermal recalibration; no aligned overlay
-is presented in them.
+The gallery includes initial setup screenshots and later demo captures. The
+demo's ETA and boiling cue were early, and RGB framing shifted during the take.
+These images demonstrate the implementation, not calibrated thermometry or
+detection accuracy.
+
+## Recorded cooking interface
+
+![Real water-heating UI with an RGB/thermal overlay and experimental ETA](assets/cooking-overlay.png)
+
+An actual UI frame during the supervised demonstration. Numeric context was
+sampled separately from screenshot rendering, so a still's instantaneous ETA
+need not exactly match the nearest CSV row. No values or camera pixels were
+replaced. See [the recorded results](results.md).
+
+## Real phone Chef answer
+
+<img src="assets/chef-phone.png" width="430" alt="Phone Chef displaying the actual text question and Gemini answer about recognizing a rolling boil.">
+
+The question was sent through the actual phone UI using text input. The server
+reported `cloud-vision`, `provider=developer`, and `camera_used=true`. This is
+evidence of a working image-based request, not a recorded human voice interaction
+or proof of correct visual judgment. The owner is supplying voice footage later.
 
 ## Desktop Kitchen view
 
@@ -30,13 +50,16 @@ This image shows the entry screen, not a completed calibration or measured error
 ## Capture provenance
 
 `scripts/capture_showcase.py --file-bridge` rendered the repository's UI in
-Chromium with an isolated temporary profile. A read-only Python bridge relayed
-unchanged GET responses from the real local CookAlong server because Chromium's
-own HTTP navigation stalled on this host. The bridge did not start a run, change
-calibration, or send a cloud question. Images were copied from the captures
-without compositing or replacing the camera pixels.
+Chromium with an isolated temporary profile. A Python bridge relayed real local
+server responses because Chromium's own HTTP navigation stalled on this host.
+Initial setup captures were read-only. The demo explicitly enabled recording
+routes, and each Chef capture explicitly enabled its one real cloud question.
+The tools did not change calibration. Remote font requests were blocked and the
+pages used fallback fonts. Published screenshots were copied without compositing
+or replacing camera pixels; the video uses disclosed cropping, still holds,
+caption bands, and speed changes.
 
-Only these selected screenshots are published. Raw source recordings and
+Only selected screenshots and the reviewed captioned export are published. Raw source recordings and
 capture manifests stay in ignored `media/source/`. The cancelled uncalibrated
 boiling take is excluded. A hardware photograph showing the Pi, both sensors,
 wiring, and mount will be supplied separately by the owner.

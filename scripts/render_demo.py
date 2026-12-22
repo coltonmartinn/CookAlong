@@ -44,6 +44,9 @@ def render(plan_path: Path, output: Path, force=False):
                              [("start", 0), ("end", 0), ("speed", 1)])
         if not all(math.isfinite(v) for v in [start, end, speed]) or start < 0 or end <= start or speed <= 0:
             raise ValueError("Use finite start >= 0, end > start, speed > 0")
+        source_speed = float(segment.get("source_speed", 1))
+        if not math.isfinite(source_speed) or source_speed <= 0:
+            raise ValueError("source_speed must be finite and positive")
         info = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration",
                                         "-of", "default=nw=1:nk=1", str(source)], text=True)
         if end > float(info.strip()) + .1:
@@ -61,13 +64,15 @@ def render(plan_path: Path, output: Path, force=False):
             source = Path(segment.get("input", plan.get("input", ""))).resolve()
             start, end, speed = float(segment.get("start", 0)), float(segment["end"]), float(segment.get("speed", 1))
             duration = (end - start) / speed
+            effective_speed = speed * float(segment.get("source_speed", 1))
             caption = str(segment.get("caption", "")).replace("\n", " ").strip()
             if len(caption) > 190:
                 raise ValueError("Keep each segment caption below 190 characters")
-            annotation = caption + (f" [Playback {speed:g}x]" if speed != 1 else "")
+            annotation = caption + (f" [Playback {effective_speed:g}x]" if effective_speed != 1 else "")
             caption_file = work / f"caption-{index}.txt"
             caption_file.write_text("\n".join(textwrap.wrap(caption, width=86)))
-            badge = "RECORDED DEMO" + (f" / {speed:g}x speed" if speed != 1 else " / real time")
+            label = str(segment.get("label", "RECORDED DEMO"))
+            badge = label + (f" / {effective_speed:g}x speed" if effective_speed != 1 else (" / real time" if "label" not in segment else ""))
             badge_file = work / f"badge-{index}.txt"
             badge_file.write_text(badge)
             # Text is loaded from files with expansion disabled, never as filter syntax.
@@ -94,7 +99,7 @@ def render(plan_path: Path, output: Path, force=False):
         run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0",
              "-i", str(concat), "-c", "copy", "-an", "-map_metadata", "-1", "-movflags", "+faststart",
              str(work / output.name)])
-        (work / products[1].name).write_text("\n".join(subtitle_lines) + "\n")
+        (work / products[1].name).write_text("\n".join(subtitle_lines).rstrip() + "\n")
         shutil.copyfile(work / products[3].name, work / products[2].name)
         for product in products:
             shutil.copyfile(work / product.name, product)

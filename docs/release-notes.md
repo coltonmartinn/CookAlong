@@ -1,4 +1,4 @@
-# CookAlong v0.1.0-alpha — draft
+# CookAlong v0.1.0-alpha
 
 CookAlong combines a Raspberry Pi RGB camera and MLX90640 thermal camera in a local cooking interface. This alpha includes live views, cooktop/pan alignment, guided cooking, synchronized session recording, offline thermal analysis, and an optional cloud Chef.
 
@@ -13,9 +13,13 @@ Included evidence:
 - 84 passing development-device software/browser tests and a successful paired-frame hardware smoke recording.
 - Legacy and versioned cooktop calibration support in the analyzer, with regression tests.
 - Private capture and captioned editing tools for future real demo footage.
+- A ~66-second captioned demo with real sensor footage, labeled UI/Chef stills, and post-run analysis.
+- A second numeric example documenting an early ETA/boil cue, framing drift, and capture limitations.
 
 The owner is supplying exact purchase details and hardware photos separately.
-A new cooking demo is in preparation after recalibration. Physical verification,
-clean-image installation, and cross-session cooking accuracy remain unverified.
-The configured cloud account returned 403 during the initial Chef check; a local
-fallback is not presented as a successful Gemini vision response.
+The demo is an integration and failure-analysis record, not an accuracy claim.
+Physical calibration stability, clean-image installation, and cross-session
+cooking accuracy remain unverified.
+The Developer API route passed a real image-based Chef check with billing
+disabled. The recorded Chef interaction uses text input; the owner is adding
+actual phone voice footage separately.

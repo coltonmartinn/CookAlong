@@ -29,7 +29,7 @@ class Browser:
         self.width, self.height = width, height
 
     def __enter__(self):
-        self.profile = tempfile.TemporaryDirectory(prefix="cookalong-showcase-")
+        self.profile = tempfile.TemporaryDirectory(prefix="cookalong-showcase-", ignore_cleanup_errors=True)
         chromium = shutil.which("chromium") or shutil.which("chromium-browser")
         if not chromium:
             raise RuntimeError("Install Chromium before capturing")
@@ -66,13 +66,13 @@ class Browser:
         })
         return self
 
-    def call(self, method, params=None):
+    def call(self, method, params=None, timeout=60):
         self.sequence += 1
         identifier = self.sequence
         self.socket.send(json.dumps({"id": identifier, "method": method, "params": params or {}}))
-        deadline = time.monotonic() + 60
+        deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
-            result = json.loads(self.socket.recv(timeout=60))
+            result = json.loads(self.socket.recv(timeout=max(.01, deadline-time.monotonic())))
             if result.get("method") == "Runtime.bindingCalled" and result["params"]["name"] == "cookalongCaptureFetch":
                 self.relay_bound_fetch(json.loads(result["params"]["payload"]))
                 continue
@@ -166,17 +166,25 @@ class Browser:
         self.wait(6)
 
     def screenshot(self, destination):
-        result = self.call("Page.captureScreenshot", {"format": "png", "captureBeyondViewport": False})
+        result = self.call("Page.captureScreenshot", {"format": "png", "captureBeyondViewport": False}, timeout=10)
         destination.write_bytes(base64.b64decode(result["data"]))
 
     def __exit__(self, *_):
-        self.socket.close()
-        self.process.terminate()
         try:
-            self.process.wait(timeout=10)
+            self.call("Browser.close")
+        except Exception:
+            # A successful Browser.close often closes the socket before replying.
+            pass
+        self.socket.close()
+        try:
+            self.process.wait(timeout=3)
         except subprocess.TimeoutExpired:
-            self.process.kill()
-            self.process.wait()
+            self.process.terminate()
+            try:
+                self.process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                self.process.kill()
+                self.process.wait()
         self.profile.cleanup()
 
 

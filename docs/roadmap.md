@@ -10,7 +10,9 @@
 - [ ] Confirm exact parts, prices, and mounting dimensions
 - [x] Capture real desktop/mobile interface screenshots with provenance
 - [ ] Add owner-supplied build photos
-- [ ] Publish a captioned cooking recording
+- [x] Capture a supervised water-heating run and a real text Chef interaction
+- [x] Export a captioned integration demo with speed and still-frame disclosures
+- [ ] Add owner-supplied phone voice footage
 - [x] Pass development-device acquisition and recording smoke checks
 - [ ] Recalibrate and verify the physical mount before aligned cooking demos
 - [ ] Review Git history and approve final public assets
@@ -18,6 +20,8 @@
 
 ## Reliability and evaluation
 
+- [ ] [Detect framing changes and invalidate stale alignment](https://github.com/coltonmartinn/CookAlong/issues/2)
+- [ ] [Improve the early ETA and boiling cues exposed by the demo](https://github.com/coltonmartinn/CookAlong/issues/3)
 - [ ] Whole-session evaluation across cookware and lighting
 - [ ] Measured RGB/thermal timing skew and browser latency
 - [ ] More geometry, freshness, and failure-recovery tests
